@@ -69,7 +69,6 @@ jobs:
             --itemize-changes \
             --human-readable \
             --omit-dir-times \
-            --dry-run \
             --exclude='/.git/' \
             --exclude='/.github/' \
             --exclude='/.vscode/' \
