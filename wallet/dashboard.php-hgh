@@ -1,0 +1,168 @@
+<?php
+require __DIR__ . '/includes/bootstrap.php';
+$user = require_login();
+$uid = (int)$user['id'];
+$sendError = '';
+$isActive = account_is_active($user['status']);
+$recipientAddress = '';
+$currency = 'TBC';
+$amountInput = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
+    $recipientValue = $_POST['recipient_wallet'] ?? '';
+    $currencyValue = $_POST['currency'] ?? '';
+    $amountValue = $_POST['amount'] ?? '';
+    $recipientAddress = is_string($recipientValue) ? strtoupper(trim($recipientValue)) : '';
+    $currency = is_string($currencyValue) ? strtoupper(trim($currencyValue)) : '';
+    $amountInput = is_string($amountValue) ? trim($amountValue) : '';
+
+    if (!$isActive) {
+        $sendError = 'Transfers are unavailable until your account is active.';
+    } elseif (!in_array($currency, ['TBC', 'KRINGLE', 'USD'], true)) {
+        $sendError = 'Select a supported currency.';
+    } elseif (!preg_match('/^\d{1,18}(?:\.\d{1,12})?$/', $amountInput) || (float)$amountInput <= 0) {
+        $sendError = 'Enter a positive amount with no more than 12 decimal places.';
+    } elseif ($recipientAddress === '' || strlen($recipientAddress) > 200) {
+        $sendError = 'Enter the recipient wallet address.';
+    } else {
+        $conversionSql = $currency === 'KRINGLE'
+            ? 'SELECT CAST(CAST(? AS DECIMAL(30,12)) / 416000 AS DECIMAL(30,12))'
+            : ($currency === 'USD'
+                ? 'SELECT CAST(CAST(? AS DECIMAL(30,12)) / 4160000 AS DECIMAL(30,12))'
+                : 'SELECT CAST(? AS DECIMAL(30,12))');
+        $convert = $pdo->prepare($conversionSql);
+        $convert->execute([$amountInput]);
+        $amountTbc = $convert->fetchColumn();
+
+        if (!$amountTbc || (float)$amountTbc <= 0) {
+            $sendError = 'The amount is too small to represent in the TBC account ledger.';
+        } else {
+            try {
+                $pdo->beginTransaction();
+                $lookup = $pdo->prepare('SELECT id FROM users WHERE walletaddr = ? LIMIT 1');
+                $lookup->execute([$recipientAddress]);
+                $recipientId = $lookup->fetchColumn();
+                if (!$recipientId || (int)$recipientId === $uid) {
+                    throw new DomainException('Enter the wallet address of another registered user.');
+                }
+
+                $ids = [$uid, (int)$recipientId];
+                sort($ids, SORT_NUMERIC);
+                $lock = $pdo->prepare('SELECT id, walletaddr, balance, status FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE');
+                $lock->execute($ids);
+                $lockedUsers = [];
+                foreach ($lock->fetchAll() as $lockedUser) {
+                    $lockedUsers[(int)$lockedUser['id']] = $lockedUser;
+                }
+                if (!isset($lockedUsers[$uid], $lockedUsers[(int)$recipientId])
+                    || !account_is_active($lockedUsers[$uid]['status'])
+                    || !account_is_active($lockedUsers[(int)$recipientId]['status'])
+                    || strcasecmp((string)$lockedUsers[(int)$recipientId]['walletaddr'], $recipientAddress) !== 0) {
+                    throw new DomainException('Both accounts must be active to transfer funds.');
+                }
+
+                $reference = 'wallet-' . bin2hex(random_bytes(16));
+                $debit = $pdo->prepare("UPDATE users SET balance = CAST(CAST(balance AS DECIMAL(30,12)) - CAST(? AS DECIMAL(30,12)) AS CHAR), updated_at = NOW() WHERE id = ? AND LOWER(status) IN ('1', 'active') AND CAST(balance AS DECIMAL(30,12)) >= CAST(? AS DECIMAL(30,12))");
+                $debit->execute([$amountTbc, $uid, $amountTbc]);
+                if ($debit->rowCount() !== 1) {
+                    throw new DomainException('Insufficient TBC balance for this transfer.');
+                }
+                $credit = $pdo->prepare("UPDATE users SET balance = CAST(CAST(balance AS DECIMAL(30,12)) + CAST(? AS DECIMAL(30,12)) AS CHAR), updated_at = NOW() WHERE id = ? AND LOWER(status) IN ('1', 'active')");
+                $credit->execute([$amountTbc, (int)$recipientId]);
+                if ($credit->rowCount() !== 1) {
+                    throw new RuntimeException('The recipient balance could not be updated.');
+                }
+
+                $descriptionAmount = $amountInput . ' ' . ($currency === 'KRINGLE' ? 'Kringle' : $currency);
+                $insert = $pdo->prepare('INSERT INTO transactions (user_id, amount, type, ref, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())');
+                $insert->execute([$uid, $amountTbc, 'debit', $reference, 'Wallet send ' . $descriptionAmount . ' to ' . $recipientAddress]);
+                $insert->execute([(int)$recipientId, $amountTbc, 'credit', $reference, 'Wallet receive ' . $descriptionAmount . ' from ' . $lockedUsers[$uid]['walletaddr']]);
+
+                $pdo->commit();
+                flash('success', 'Transfer completed.');
+                header('Location: ' . url('dashboard.php'));
+                exit;
+            } catch (DomainException $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                $sendError = $e->getMessage();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $e;
+            }
+        }
+    }
+}
+
+$q = $pdo->prepare('SELECT amount, type, description, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 6');
+$q->execute([$uid]);
+$recent = $q->fetchAll();
+$balanceValues = equivalent_amounts($user['balance']);
+$pageTitle = 'Overview';
+require __DIR__ . '/includes/header.php';
+?>
+<div class="welcome"><div><p class="eyebrow">ACCOUNT OVERVIEW</p><h1>Hello, <?= e($user['name'] ?: $user['username']) ?></h1><p class="muted">Your account balance and wallet activity.</p></div><a class="button button-light" href="<?= e(url('profile.php')) ?>">Manage profile</a></div>
+<div class="stats-grid">
+  <article class="stat-card primary balance-card">
+    <label for="balance-currency">Available balance</label>
+    <select id="balance-currency" aria-label="Balance currency">
+      <option value="TBC">TBC</option><option value="Kringle">Kringle</option><option value="USD">USD</option>
+    </select>
+    <strong id="balance-display" data-tbc="<?= e(number_format($balanceValues['TBC'], 12, '.', '')) ?>"><?= e(number_format($balanceValues['TBC'], 8)) ?> TBC</strong>
+    <small>Displayed using configured rates: 1 TBC = 416,000 Kringles = $4,160,000.</small>
+  </article>
+  <article class="stat-card"><span>Account status</span><strong><?= $isActive ? 'Active' : 'Pending' ?></strong><small>Transfers and exchange require active status.</small></article>
+  <article class="stat-card"><span>Wallet address</span><strong class="wallet-short"><?= e($user['walletaddr']) ?></strong><small>Your account's public wallet identifier</small></article>
+</div>
+<div class="content-grid dashboard-grid">
+  <section class="panel">
+    <div class="panel-head"><div><h2>Wallet actions</h2><p class="muted">Internal account transfers and exchange link</p></div></div>
+    <div class="wallet-address"><span><?= e($user['walletaddr']) ?></span><button type="button" class="copy-button" data-copy="<?= e($user['walletaddr']) ?>" aria-label="Copy wallet address" title="Copy wallet address"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button></div>
+    <?php if (!$isActive): ?><div class="notice warning">Your account is pending activation. Send and Exchange are disabled.</div><?php endif; ?>
+    <?php if ($sendError): ?><div class="notice error"><?= e($sendError) ?></div><?php endif; ?>
+    <form method="post" class="send-form">
+      <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+      <label>Recipient wallet address<input name="recipient_wallet" maxlength="200" required value="<?= e($recipientAddress) ?>" <?= $isActive ? '' : 'disabled' ?>></label>
+      <div class="send-fields">
+        <label>Amount<input name="amount" type="number" min="0" step="any" inputmode="decimal" required value="<?= e($amountInput) ?>" <?= $isActive ? '' : 'disabled' ?>></label>
+        <label>Currency<select name="currency" <?= $isActive ? '' : 'disabled' ?>><option value="TBC" <?= $currency === 'TBC' ? 'selected' : '' ?>>TBC</option><option value="KRINGLE" <?= $currency === 'KRINGLE' ? 'selected' : '' ?>>Kringle</option><option value="USD" <?= $currency === 'USD' ? 'selected' : '' ?>>USD</option></select></label>
+      </div>
+      <button class="button" type="submit" <?= $isActive ? '' : 'disabled' ?>>Send</button>
+      <?php if ($isActive): ?><a class="button button-light" href="https://wallet.thebillioncoin.online" target="_blank" rel="noopener noreferrer">Exchange</a><?php else: ?><span class="button button-light disabled-button" aria-disabled="true">Exchange</span><?php endif; ?>
+    </form>
+    <p class="disclaimer">Transfers update this portal's internal account ledger only; they are not blockchain transactions. Currency conversions use the rates shown above and are not market quotes.</p>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Recent activity</h2><p class="muted">Latest transaction entries</p></div><a href="<?= e(url('activity.php')) ?>">View history</a></div>
+    <?php if (!$recent): ?><div class="empty">No transaction activity is recorded yet.</div><?php else: ?>
+    <div class="table-wrap"><table><thead><tr><th>Details</th><th>TBC</th><th>Date</th></tr></thead><tbody>
+    <?php foreach ($recent as $row): ?><tr><td><?= e($row['description']) ?></td><td><?= e(number_format((float)$row['amount'], 8)) ?></td><td><?= e($row['created_at']) ?></td></tr><?php endforeach; ?>
+    </tbody></table></div><?php endif; ?>
+    <a class="button full" href="<?= e(url('explorer.php')) ?>">Open transaction explorer</a>
+  </section>
+</div>
+<p class="disclaimer">Account figures and statuses are displayed from existing database records and are not independently verified.</p>
+<script>
+document.getElementById('balance-currency').addEventListener('change', function () {
+  var tbc = Number(document.getElementById('balance-display').dataset.tbc);
+  var currency = this.value;
+  var amount = currency === 'Kringle' ? tbc * 416000 : (currency === 'USD' ? tbc * 4160000 : tbc);
+  var decimals = currency === 'TBC' ? 8 : 2;
+  document.getElementById('balance-display').textContent = amount.toLocaleString(undefined, {minimumFractionDigits: decimals, maximumFractionDigits: decimals}) + ' ' + currency;
+});
+document.querySelectorAll('[data-copy]').forEach(function (button) {
+  button.addEventListener('click', function () {
+    var fallback = function () {
+      window.prompt('Copy your wallet address:', button.dataset.copy);
+    };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) {
+      fallback();
+      return;
+    }
+    navigator.clipboard.writeText(button.dataset.copy).then(function () {
+      button.textContent = 'Copied';
+    }).catch(fallback);
+  });
+});
+</script>
+<?php require __DIR__ . '/includes/footer.php'; ?>

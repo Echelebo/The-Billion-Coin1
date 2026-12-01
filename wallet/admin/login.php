@@ -1,0 +1,6 @@
+<?php
+require_once __DIR__ . '/../includes/bootstrap.php';
+if (!empty($_SESSION['admin_id'])) { header('Location: index.php'); exit; }
+$error='';
+if ($_SERVER['REQUEST_METHOD']==='POST') { verify_csrf(); $email=strtolower(trim($_POST['email']??'')); $pass=$_POST['password']??''; $q=$pdo->prepare('SELECT id,password FROM admins WHERE LOWER(email)=? LIMIT 1'); $q->execute([$email]); $a=$q->fetch(); if($a && password_verify($pass,$a['password'])) { session_regenerate_id(true); $_SESSION['admin_id']=(int)$a['id']; header('Location: index.php'); exit; } $error='Invalid administrator credentials.'; }
+?><!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin sign in</title><link rel="stylesheet" href="../assets/style.css"></head><body><section class="auth-wrap"><div class="auth-card"><h1>Administrator sign in</h1><?php if($error):?><p class="notice error"><?=e($error)?></p><?php endif;?><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button class="button full">Sign in</button></form></div></section></body></html>

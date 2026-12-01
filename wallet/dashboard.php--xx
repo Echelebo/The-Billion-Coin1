@@ -1,0 +1,67 @@
+<?php
+require __DIR__ . '/includes/bootstrap.php';
+$user = require_login();
+$uid = (int)$user['id'];
+
+// Fetch wallet address separately because the starter bootstrap does not include it.
+$walletQuery = $pdo->prepare('SELECT walletaddr FROM users WHERE id = ? LIMIT 1');
+$walletQuery->execute([$uid]);
+$walletAddress = (string)($walletQuery->fetchColumn() ?: '');
+
+$recentQuery = $pdo->prepare('SELECT amount, type, description, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 6');
+$recentQuery->execute([$uid]);
+$recent = $recentQuery->fetchAll();
+
+$tbcBalance = (float)$user['balance'];
+$isActive = ((string)$user['status'] === '1');
+$pageTitle = 'Overview';
+require __DIR__ . '/includes/header.php';
+?>
+<div class="welcome"><div><p class="eyebrow">ACCOUNT OVERVIEW</p><h1>Hello, <?= e($user['name'] ?: $user['username']) ?></h1><p class="muted">Your account balance and wallet activity.</p></div><a class="button button-light" href="<?= e(url('profile.php')) ?>">Manage profile</a></div>
+<div class="stats-grid">
+  <article class="stat-card primary balance-card">
+    <label for="balance-currency">Balance display</label>
+    <select id="balance-currency" aria-label="Balance currency"><option value="TBC">TBC</option><option value="Kringle">Kringle</option><option value="USD">USD</option></select>
+    <strong id="balance-display" data-tbc="<?= e(number_format($tbcBalance, 12, '.', '')) ?>"><?= e(number_format($tbcBalance, 8)) ?> TBC</strong>
+    <small>Illustrative display conversion: 1 TBC = 416,000 Kringles = $4,160,000.</small>
+  </article>
+  <article class="stat-card"><span>Account status</span><strong><?= $isActive ? 'Active' : 'Inactive' ?></strong><small>Shown as recorded in the database.</small></article>
+  <article class="stat-card"><span>Wallet address</span><strong class="wallet-short"><?= e($walletAddress ?: 'Not available') ?></strong><small>Account identifier</small></article>
+</div>
+<div class="content-grid dashboard-grid">
+  <section class="panel">
+    <div class="panel-head"><div><h2>Wallet</h2><p class="muted">Wallet address and exchange link</p></div></div>
+    <?php if ($walletAddress !== ''): ?><div class="wallet-address"><span><?= e($walletAddress) ?></span><button type="button" class="copy-button" data-copy="<?= e($walletAddress) ?>" aria-label="Copy wallet address" title="Copy wallet address"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button></div><?php else: ?><div class="notice warning">No wallet address is currently stored for this account.</div><?php endif; ?>
+    <a class="button button-light" href="https://wallet.thebillioncoin.online" target="_blank" rel="noopener noreferrer">Open Exchange</a>
+    <p class="disclaimer">This dashboard displays database information. This page does not execute transfers or modify account balances.</p>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Recent activity</h2><p class="muted">Latest transaction entries</p></div><a href="<?= e(url('activity.php')) ?>">View history</a></div>
+    <?php if (!$recent): ?><div class="empty">No transaction activity is recorded yet.</div><?php else: ?>
+    <div class="table-wrap"><table><thead><tr><th>Details</th><th>Type</th><th>TBC</th><th>Date</th></tr></thead><tbody>
+    <?php foreach ($recent as $row): ?><tr><td><?= e($row['description']) ?></td><td><?= e($row['type']) ?></td><td><?= e(number_format((float)$row['amount'], 8)) ?></td><td><?= e($row['created_at']) ?></td></tr><?php endforeach; ?>
+    </tbody></table></div><?php endif; ?>
+    <a class="button full" href="<?= e(url('activity.php')) ?>">View transaction history</a>
+  </section>
+</div>
+<p class="disclaimer">Account figures and statuses are displayed from existing database records and are not independently verified.</p>
+<script>
+(function () {
+  var selector = document.getElementById('balance-currency');
+  var display = document.getElementById('balance-display');
+  if (selector && display) selector.addEventListener('change', function () {
+    var tbc = Number(display.dataset.tbc || 0), currency = selector.value;
+    var amount = currency === 'Kringle' ? tbc * 416000 : (currency === 'USD' ? tbc * 4160000 : tbc);
+    var decimals = currency === 'TBC' ? 8 : 2;
+    display.textContent = amount.toLocaleString(undefined, {minimumFractionDigits: decimals, maximumFractionDigits: decimals}) + ' ' + currency;
+  });
+  document.querySelectorAll('[data-copy]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var fallback = function () { window.prompt('Copy your wallet address:', button.dataset.copy); };
+      if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
+      navigator.clipboard.writeText(button.dataset.copy).then(function () { button.textContent = 'Copied'; }).catch(fallback);
+    });
+  });
+})();
+</script>
+<?php require __DIR__ . '/includes/footer.php'; ?>

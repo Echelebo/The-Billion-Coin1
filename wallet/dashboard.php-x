@@ -1,0 +1,34 @@
+<?php
+require __DIR__ . '/includes/bootstrap.php';
+$user = require_login();
+$uid = (int)$user['id'];
+
+$q = $pdo->prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CAST(amount AS DECIMAL(20,8))),0) AS amount FROM deposits WHERE user_id = ?");
+$q->execute([$uid]); $depositSummary = $q->fetch();
+$q = $pdo->prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CAST(amount AS DECIMAL(20,8))),0) AS amount FROM withdrawals WHERE user_id = ?");
+$q->execute([$uid]); $withdrawSummary = $q->fetch();
+$q = $pdo->prepare("SELECT COUNT(*) FROM bot_activations WHERE user_id = ? AND status = 'active'");
+$q->execute([$uid]); $activeCount = (int)$q->fetchColumn();
+$q = $pdo->prepare("SELECT t.id, t.amount, t.type, t.description, t.created_at FROM transactions t WHERE t.user_id = ? ORDER BY t.id DESC LIMIT 6");
+$q->execute([$uid]); $recent = $q->fetchAll();
+
+$pageTitle = 'Overview';
+require __DIR__ . '/includes/header.php';
+?>
+<div class="welcome"><div><p class="eyebrow">ACCOUNT OVERVIEW</p><h1>Hello, <?= e($user['name'] ?: $user['username']) ?></h1><p class="muted">Here is a summary of the information recorded on your account.</p></div><a class="button button-light" href="<?= e(url('profile.php')) ?>">Manage profile</a></div>
+<div class="stats-grid">
+  <article class="stat-card primary"><span>Account balance</span><strong><?= e(money($user['balance'])) ?></strong><small>Current value stored in your account record</small></article>
+  <article class="stat-card"><span>Exchange balance</span><strong><?= e(money($user['exch_balance'])) ?></strong><small>As recorded in the database</small></article>
+  <article class="stat-card"><span>Deposit records</span><strong><?= number_format((int)$depositSummary['total']) ?></strong><small><?= e(money($depositSummary['amount'])) ?> recorded amount</small></article>
+  <article class="stat-card"><span>Withdrawal records</span><strong><?= number_format((int)$withdrawSummary['total']) ?></strong><small><?= e(money($withdrawSummary['amount'])) ?> recorded amount</small></article>
+</div>
+<div class="content-grid">
+<section class="panel"><div class="panel-head"><div><h2>Recent activity</h2><p class="muted">Latest transaction entries</p></div><a href="<?= e(url('activity.php')) ?>">View all</a></div>
+<?php if (!$recent): ?><div class="empty">No transaction activity is recorded yet.</div><?php else: ?>
+<div class="table-wrap"><table><thead><tr><th>Details</th><th>Type</th><th>Amount</th><th>Date</th></tr></thead><tbody>
+<?php foreach ($recent as $row): ?><tr><td><?= e($row['description']) ?></td><td><span class="tag"><?= e($row['type']) ?></span></td><td><?= e(money($row['amount'])) ?></td><td><?= e($row['created_at']) ?></td></tr><?php endforeach; ?>
+</tbody></table></div><?php endif; ?></section>
+<aside class="panel side-panel"><h2>Account details</h2><div class="detail"><span>Username</span><strong><?= e($user['username']) ?></strong></div><div class="detail"><span>Email</span><strong><?= e($user['email']) ?></strong></div><div class="detail"><span>Account status</span><strong class="status"><?= e($user['status'] === '1' ? 'Active' : 'Unavailable') ?></strong></div><div class="detail"><span>Active plan records</span><strong><?= $activeCount ?></strong></div><a class="button full" href="<?= e(url('activity.php')) ?>">View account activity</a></aside>
+</div>
+<p class="disclaimer">Figures and statuses are displayed from existing database records. They are not independently verified and do not represent a promise or guarantee of returns.</p>
+<?php require __DIR__ . '/includes/footer.php'; ?>
