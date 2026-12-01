@@ -23,3 +23,22 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+
+# Production environment files
+/.env
+/.env.backup
+/.env.example
+
+# Server-managed Composer dependencies
+/vendor/
+
+# Server-specific wallet configuration
+/wallet/config.php
+
+# Local development
+/.vscode/
+/node_modules/
+
+# GitHub Actions files are intentionally tracked
+
