@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $walletAddress = strtoupper(bin2hex(random_bytes(20)));
-            $insert = $pdo->prepare("INSERT INTO users (name, username, email, phone, password, walletaddr, balance, exch_balance, role, status, photo, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '0', '0', 0, '0', 'user.png', NOW(), NOW())");
+            $insert = $pdo->prepare("INSERT INTO users (name, username, email, phone, password, walletaddr, balance, exch_balance, role, status, photo, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '0', '0', 0, '1', 'user.png', NOW(), NOW())");
             $insert->execute([$name, $username, $email, $phone, $hash, $walletAddress]);
             session_regenerate_id(true);
             $_SESSION['user_id'] = (int)$pdo->lastInsertId();
