@@ -120,8 +120,8 @@ $pageTitle = 'Overview';
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="welcome"><div><p class="eyebrow">ACCOUNT OVERVIEW</p><h1>Hello, <?= e($me['name'] ?: $me['username']) ?></h1><p class="muted">Your account balance and wallet activity.</p></div><a class="button button-light" href="<?= e(url('profile.php')) ?>">Manage profile</a></div>
-<div class="stats-grid">
-  <article class="stat-card primary balance-card"><label for="balance-currency">Available balance</label><select id="balance-currency" aria-label="Balance currency"><option value="TBC">TBC</option><option value="Kringle">Kringle</option><option value="USD">USD</option></select><strong id="balance-display" data-tbc="<?= e($tbcBalance) ?>"><?= e(number_format((float)$tbcBalance, 8)) ?> TBC</strong><small>Fixed portal denominations: 1 TBC = 416,000 Kringles = $4,160,000. Not a live market quote.</small></article>
+<div class="stats-grid dashboard-grid">
+  <article class="stat-card primary balance-card"><label for="balance-currency">Available balance</label><select id="balance-currency" aria-label="Balance currency"><option value="TBC">TBC</option><option value="Kringle">Kringle</option><option value="USD">USD</option></select><strong id="balance-display" data-tbc="<?= e($tbcBalance) ?>"><?= e(number_format((float)$tbcBalance, 8)) ?> TBC</strong><small>Fixed portal denominations: 1 TBC = 416,000 Kringles = $4,160,000.</small></article>
   <article class="stat-card"><span>Account status</span><strong><?= $isActive ? 'Active' : 'Inactive' ?></strong><small>Sending requires an active account.</small></article>
   <article class="stat-card"><span>Wallet address</span><strong class="wallet-short"><?= e($walletAddress ?: 'Not available') ?></strong><small>Your account's wallet identifier</small></article>
 </div>
@@ -139,7 +139,7 @@ require __DIR__ . '/includes/header.php';
       <button class="button" type="submit" <?= $isActive ? '' : 'disabled' ?>>Send</button>
       <a class="button button-light" href="https://wallet.thebillioncoin.online" target="_blank" rel="noopener noreferrer">Exchange</a>
     </form>
-    <p class="disclaimer">This is an internal transfer between accounts in this website's database. It is not a blockchain transaction. The selected currency is converted to TBC using the fixed portal denominations shown above.</p>
+
   </section>
   <section class="panel">
     <div class="panel-head"><div><h2>Recent activity</h2><p class="muted">Latest transaction entries</p></div><a href="<?= e(url('activity.php')) ?>">View history</a></div>
@@ -147,7 +147,7 @@ require __DIR__ . '/includes/header.php';
     <a class="button full" href="<?= e(url('activity.php')) ?>">View transaction history</a>
   </section>
 </div>
-<p class="disclaimer">Balances and transfers are records in this site's internal ledger. They are not independently verified blockchain balances.</p>
+
 <script>
 (function () {
   var selector = document.getElementById('balance-currency'), display = document.getElementById('balance-display');
