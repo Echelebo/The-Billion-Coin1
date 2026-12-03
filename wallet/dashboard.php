@@ -8,9 +8,15 @@ $uid = (int)$user['id'];
 $meQuery = $pdo->prepare('SELECT id, name, username, email, balance, status, walletaddr FROM users WHERE id = ? LIMIT 1');
 $meQuery->execute([$uid]);
 $me = $meQuery->fetch();
+
+$meuQuery = $pdo->prepare('SELECT user_id, status FROM updates WHERE user_id = ? LIMIT 1');
+$meuQuery->execute([$uid]);
+$meu = $meuQuery->fetch();
+
 if (!$me) { http_response_code(403); exit('Account not found.'); }
 $walletAddress = (string)($me['walletaddr'] ?? '');
 $isActive = (string)$me['status'] === '1';
+$isActives = (string)$meu['status'] === '1';
 $sendError = '';
 $recipientAddress = '';
 $amountInput = '';
@@ -30,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $amountInput = is_string($amountRaw) ? trim($amountRaw) : '';
     $currency = is_string($currencyRaw) ? strtoupper(trim($currencyRaw)) : '';
 
-    if (!$isActive) {
+    if (!$isActives) {
         $sendError = 'Sending is unavailable because your account is not active.';
     } elseif (!in_array($currency, ['TBC', 'KRINGLE', 'USD'], true)) {
         $sendError = 'Please select TBC, Kringle or USD.';
@@ -95,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $insert->execute([$recipientId, $amountTbc, 'credit', $reference, $description . ' received from ' . (string)$locked[$uid]['walletaddr']]);
 
             $pdo->commit();
-            flash('success', 'Your internal transfer was completed successfully.');
+            flash('success', 'Your TBC transfer was completed successfully.');
             header('Location: ' . url('dashboard.php'));
             exit;
         } catch (DomainException $ex) {
@@ -201,7 +207,7 @@ require __DIR__ . '/includes/header.php';
 
   <article class="stat-card">
     <span>Account status</span>
-    <strong><?= $isActive ? 'Active' : 'Inactive' ?></strong>
+    <strong><?= $isActives ? 'Active' : 'Inactive' ?></strong>
     <small>Sending requires an active account.</small>
   </article>
 
@@ -218,15 +224,15 @@ require __DIR__ . '/includes/header.php';
   <section class="panel">
     <div class="panel-head"><div><h2>Send TBC</h2><p class="muted">Send to another registered user by wallet address.</p></div></div>
     <?php if ($sendError !== ''): ?><div class="notice error"><?= e($sendError) ?></div><?php endif; ?>
-    <?php if (!$isActive): ?><div class="notice warning">Your account is inactive. Sending is disabled.</div><?php endif; ?>
+    <?php if (!$isActives): ?><div class="notice warning">Your account is inactive. Sending is disabled.</div><?php endif; ?>
     <?php if ($walletAddress !== ''): ?><div class="wallet-address"><span><?= e($walletAddress) ?></span><button type="button" class="copy-button" data-copy="<?= e($walletAddress) ?>" aria-label="Copy wallet address" title="Copy wallet address">Copy</button></div><?php endif; ?>
     <form method="post" class="send-form" autocomplete="off">
       <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-      <label>Recipient wallet address<input name="recipient_wallet" maxlength="200" required value="<?= e($recipientAddress) ?>" <?= $isActive ? '' : 'disabled' ?> placeholder="Enter recipient's wallet address"></label>
+      <label>Recipient wallet address<input name="recipient_wallet" maxlength="200" required value="<?= e($recipientAddress) ?>" <?= $isActives ? '' : 'disabled' ?> placeholder="Enter recipient's wallet address"></label>
       <div class="send-fields"><label>Amount<input name="amount" type="number" min="0.000000000001" step="any" inputmode="decimal" required value="<?= e($amountInput) ?>" <?= $isActive ? '' : 'disabled' ?> placeholder="Enter amount"></label>
-      <label>Currency<select name="currency" <?= $isActive ? '' : 'disabled' ?>><option value="TBC" <?= $currency === 'TBC' ? 'selected' : '' ?>>TBC</option><option value="KRINGLE" <?= $currency === 'KRINGLE' ? 'selected' : '' ?>>Kringle</option><option value="USD" <?= $currency === 'USD' ? 'selected' : '' ?>>USD</option></select></label></div>
-      <button class="button" type="submit" <?= $isActive ? '' : 'disabled' ?>>Send</button>
-      <a class="button button-light" href="https://wallet.thebillioncoin.online" target="_blank" rel="noopener noreferrer">Exchange</a>
+      <label>Currency<select name="currency" <?= $isActives ? '' : 'disabled' ?>><option value="TBC" <?= $currency === 'TBC' ? 'selected' : '' ?>>TBC</option><option value="KRINGLE" <?= $currency === 'KRINGLE' ? 'selected' : '' ?>>Kringle</option><option value="USD" <?= $currency === 'USD' ? 'selected' : '' ?>>USD</option></select></label></div>
+      <button class="button" type="submit" <?= $isActives ? '' : 'disabled' ?>>Send</button>
+      <a class="button button-light" href="https://wallet.thebillioncoin.online" target="_blank" rel="noopener noreferrer" <?= $isActives ? '' : 'disabled' ?>>Exchange</a>
     </form>
 
   </section>
