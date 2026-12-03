@@ -39,6 +39,40 @@ $pageTitle = 'Create account';
 $authPage = true;
 require __DIR__ . '/includes/header.php';
 ?>
+
+<style>
+/* Full-page background image */
+html, body {
+    min-height: 100%;
+}
+
+body {
+    background-image:
+        linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)),
+        url('forbanner.jpg');
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
+/* Keep the login card readable */
+.auth-wrap {
+    min-height: 85vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 35px 15px;
+}
+
+.auth-card {
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 16px;
+}
+</style>
+
 <section class="auth-wrap"><div class="auth-card">
   <p class="eyebrow">GET STARTED</p><h1>Create your account</h1><p class="muted">Enter your details to register.</p>
   <?php foreach ($errors as $error): ?><div class="notice error"><?= e($error) ?></div><?php endforeach; ?>
