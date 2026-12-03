@@ -52,14 +52,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Request not found or already reviewed.');
         }
 
-        $status   = $decision === 'approve' ? 1 : 2;
-        $approved = $decision === 'approve' ? $amount : null;
+        $status = $decision === 'approve' ? 1 : 2;
 
+        // Update the recovery request status and review details.
+        // The approved amount is credited to users.balance below,
+        // rather than being written to recoveries.approved_tbc_amount.
         $u = $pdo->prepare("
             UPDATE recoveries
             SET
                 status = ?,
-                approved_tbc_amount = ?,
                 admin_note = ?,
                 reviewed_by = ?,
                 reviewed_at = NOW(),
@@ -69,7 +70,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $u->execute([
             $status,
-            $approved,
             $note,
             (int)$admin['id'],
             $id
@@ -77,6 +77,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($u->rowCount() !== 1) {
             throw new RuntimeException('Request changed; refresh and try again.');
+        }
+
+        // Credit the user's balance only when the request is approved.
+        // This is inside the same transaction to prevent partial updates.
+        if ($decision === 'approve') {
+            $credit = $pdo->prepare("
+                UPDATE users
+                SET balance = COALESCE(balance, 0) + ?
+                WHERE id = ?
+            ");
+
+            $credit->execute([
+                $amount,
+                (int)$r['user_id']
+            ]);
+
+            if ($credit->rowCount() !== 1) {
+                throw new RuntimeException('Could not credit the user balance.');
+            }
         }
 
         $pdo->commit();
@@ -97,14 +116,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $body .= "\nAdministrator note: {$note}";
 
-        $body .= "\n\nThis notice records the review outcome; it is not a blockchain transaction receipt.";
+        $body .= "\n\nThis notice records the review outcome;";
 
         notify_email($r['account_email'], $subject, $body);
 
         notify_admin(
             'Recovery decision recorded',
             "Admin {$admin['email']} reviewed recovery #{$id} for user {$r['user_id']}. Decision: {$decision}. Verified TBC amount: " .
-            ($approved ?? 'not applicable') .
+            ($decision === 'approve' ? $amount : 'not applicable') .
             ". Note: {$note}"
         );
 
