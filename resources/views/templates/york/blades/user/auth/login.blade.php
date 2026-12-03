@@ -123,7 +123,9 @@
                     {{ __('Create Free Account') }}
                 </a>
             </p>
-gfddddffd
+
+            Join our community at <a href="https://t.me/thebillioncoin" target="_blank" class="font-mono font-bold text-cyan-400 hover:text-cyan-300 transition-colors ml-1">
+                {{ __('Telegram') }}
         </div>
     </div>
 @endsection
