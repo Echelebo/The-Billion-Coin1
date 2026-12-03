@@ -124,7 +124,7 @@
                 </a>
             </p>
 
-            Join our community at <a href="https://t.me/thebillioncoin" target="_blank" class="font-mono font-bold text-cyan-400 hover:text-cyan-300 transition-colors ml-1">
+            Join our community at <a href="https://t.me/tbc009updateofficial" target="_blank" class="font-mono font-bold text-cyan-400 hover:text-cyan-300 transition-colors ml-1">
                 {{ __('Telegram') }}
         </div>
     </div>
