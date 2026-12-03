@@ -128,6 +128,13 @@ require __DIR__ . '/includes/header.php';
 
 <style>
 
+    .disabled-link {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+    filter: grayscale(100%);
+}
+
 /* Responsive statistics cards */
 .stats-grid {
     display: grid;
@@ -232,7 +239,22 @@ require __DIR__ . '/includes/header.php';
       <div class="send-fields"><label>Amount<input name="amount" type="number" min="0.000000000001" step="any" inputmode="decimal" required value="<?= e($amountInput) ?>" <?= $isActive ? '' : 'disabled' ?> placeholder="Enter amount"></label>
       <label>Currency<select name="currency" <?= $isActives ? '' : 'disabled' ?>><option value="TBC" <?= $currency === 'TBC' ? 'selected' : '' ?>>TBC</option><option value="KRINGLE" <?= $currency === 'KRINGLE' ? 'selected' : '' ?>>Kringle</option><option value="USD" <?= $currency === 'USD' ? 'selected' : '' ?>>USD</option></select></label></div>
       <button class="button" type="submit" <?= $isActives ? '' : 'disabled' ?>>Send</button>
-      <a class="button button-light" href="https://wallet.thebillioncoin.online" target="_blank" rel="noopener noreferrer" <?= $isActives ? '' : 'disabled' ?>>Exchange</a>
+      <?php if ($isActives): ?>
+    <a class="button button-light"
+       href="https://thebillioncoin.online"
+       target="_blank"
+       rel="noopener noreferrer">
+        Exchange
+    </a>
+<?php else: ?>
+    <a class="button button-light disabled-link"
+       href="#"
+       aria-disabled="true"
+       tabindex="-1"
+       onclick="return false;">
+        Exchange
+    </a>
+<?php endif; ?>
     </form>
 
   </section>
