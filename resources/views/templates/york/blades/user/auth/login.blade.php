@@ -123,7 +123,7 @@
                     {{ __('Create Free Account') }}
                 </a>
             </p>
-
+gfddddffd
         </div>
     </div>
 @endsection
