@@ -7,15 +7,6 @@ if (!in_array($tab, $tabs, true)) $tab = 'transactions';
 if ($tab === 'transactions') {
     $q = $pdo->prepare('SELECT amount, type AS label, description, ref, created_at FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 100');
     $q->execute([$uid]); $rows = $q->fetchAll(); $heading = 'Transactions';
-} elseif ($tab === 'deposits') {
-    $q = $pdo->prepare('SELECT amount, status AS label, CONCAT("Deposit · ", currency) AS description, ref, created_at FROM deposits WHERE user_id = ? ORDER BY id DESC LIMIT 100');
-    $q->execute([$uid]); $rows = $q->fetchAll(); $heading = 'Deposits';
-} elseif ($tab === 'withdrawals') {
-    $q = $pdo->prepare('SELECT amount, status AS label, "Withdrawal request" AS description, ref, created_at FROM withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT 100');
-    $q->execute([$uid]); $rows = $q->fetchAll(); $heading = 'Withdrawals';
-} else {
-    $q = $pdo->prepare('SELECT a.capital AS amount, a.status AS label, b.name AS description, "" AS ref, a.created_at FROM bot_activations a LEFT JOIN bots b ON b.id = a.bot_id WHERE a.user_id = ? ORDER BY a.id DESC LIMIT 100');
-    $q->execute([$uid]); $rows = $q->fetchAll(); $heading = 'Plan history';
 }
 $pageTitle = 'Activity';
 require __DIR__ . '/includes/header.php';
