@@ -5,9 +5,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){verify_csrf();$hash=trim($_POST['payment
 $s=$pdo->prepare('SELECT * FROM updates WHERE user_id=? ORDER BY created_at DESC,id DESC LIMIT 1');$s->execute([$userId]);$request=$s->fetch();$pageTitle='Update Admin Services';require __DIR__.'/includes/header.php';?>
 <section class="auth-wrap"><div class="auth-card"><h1>Update Admin Services</h1><p class="muted">Please pay the admin fee to activate your SEND button. Pay using any of the below USDT options. </p>
 
-<p>USDT-ERC20: <strong>0x...</strong></p>
-<p>USDT-BEP20: <strong>0x...</strong></p>
-<p>USDT-TRC20: <strong>0x...</strong></p>
+<p>USDT-ERC20: <strong>0x24b2744b9807a4a40108cf68014a71175ad5cac4</strong></p>
+<p>USDT-BEP20: <strong>0x24b2744b9807a4a40108cf68014a71175ad5cac4</strong></p>
+<p>USDT-TRC20: <strong>TRpaWzCFNUsJjnXZgSUSUJJiBMd4owMVZW</strong></p>
 <?php show_flash();?><?php foreach($errors as $err):?><div class="notice error"><?=e($err)?></div><?php endforeach;?>
 <?php if($request):?><h3>Latest verification #<?= (int)$request['id']?></h3><p><strong>Status:</strong> <?= (int)$request['status']===0?'Pending verification':((int)$request['status']===1?'Confirmed':'Not verified')?></p><p><strong>Payment hash:</strong><br><?=e($request['paymenthash'])?></p><?php if(!empty($request['admin_note'])):?><p><strong>Admin note:</strong> <?=e($request['admin_note'])?></p><?php endif;?><?php if((int)$request['status']===0):?><p class="notice">Your submission is awaiting review.</p><?php endif;?><?php else:?><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>">
     <p>Submit a transaction hash for review. A hash is not proof of payment until the transaction is independently verified on the correct network.</p>
