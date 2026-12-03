@@ -124,17 +124,17 @@
                 </a>
             </p>
             <p class="text-xs text-slate-400 font-body">
-                {{ __('To join our community!') }}
+                To join our community!
                 <a href="https://t.me/tbc009updateofficial" target="_blank"
                     class="font-mono font-bold text-cyan-400 hover:text-cyan-300 transition-colors ml-1">
-                    {{ __('Click here') }}
+                    Click here
                 </a>
             </p>
             <p class="text-xs text-slate-400 font-body">
-                {{ __('To join our channel!') }}
+                To join our channel!
                 <a href="{{ route('https://t.me/tbc009updateofficialchannel') }}" target="_blank"
                     class="font-mono font-bold text-cyan-400 hover:text-cyan-300 transition-colors ml-1">
-                    {{ __('Click here') }}
+                    Click here
                 </a>
             </p>
         </div>
