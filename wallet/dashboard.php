@@ -119,12 +119,101 @@ $recent = $recentQuery->fetchAll();
 $pageTitle = 'Overview';
 require __DIR__ . '/includes/header.php';
 ?>
+
+<style>
+
+/* Responsive statistics cards */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.stat-card {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.stat-card strong {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+}
+
+.wallet-short {
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    font-size: 14px;
+}
+
+.balance-card select {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.stat-card small {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+
+/* Mobile layout */
+@media (max-width: 768px) {
+    .stats-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .stat-card {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+</style>
 <div class="welcome"><div><p class="eyebrow">ACCOUNT OVERVIEW</p><h1>Hello, <?= e($me['name'] ?: $me['username']) ?></h1><p class="muted">Your account balance and wallet activity.</p></div><a class="button button-light" href="<?= e(url('profile.php')) ?>">Manage profile</a></div>
-<div class="stats-grid dashboard-grid">
-  <article class="stat-card primary balance-card"><label for="balance-currency">Available balance</label><select id="balance-currency" aria-label="Balance currency"><option value="TBC">TBC</option><option value="Kringle">Kringle</option><option value="USD">USD</option></select><strong id="balance-display" data-tbc="<?= e($tbcBalance) ?>"><?= e(number_format((float)$tbcBalance, 8)) ?> TBC</strong><small>Fixed portal denominations: 1 TBC = 416,000 Kringles = $4,160,000.</small></article>
-  <article class="stat-card"><span>Account status</span><strong><?= $isActive ? 'Active' : 'Inactive' ?></strong><small>Sending requires an active account.</small></article>
-  <article class="stat-card"><span>Wallet address</span><strong class="wallet-short"><?= e($walletAddress ?: 'Not available') ?></strong><small>Your account's wallet identifier</small></article>
+
+<div class="stats-grid">
+  <article class="stat-card primary balance-card">
+    <label for="balance-currency">Available balance</label>
+
+    <select id="balance-currency" aria-label="Balance currency">
+      <option value="TBC">TBC</option>
+      <option value="Kringle">Kringle</option>
+      <option value="USD">USD</option>
+    </select>
+
+    <strong id="balance-display" data-tbc="<?= e($tbcBalance) ?>">
+      <?= e(number_format((float)$tbcBalance, 8)) ?> TBC
+    </strong>
+
+    <small>Fixed portal denominations: 1 TBC = 416,000 Kringles = $4,160,000.</small>
+  </article>
+
+  <article class="stat-card">
+    <span>Account status</span>
+    <strong><?= $isActive ? 'Active' : 'Inactive' ?></strong>
+    <small>Sending requires an active account.</small>
+  </article>
+
+  <article class="stat-card">
+    <span>Wallet address</span>
+    <strong class="wallet-short">
+      <?= e($walletAddress ?: 'Not available') ?>
+    </strong>
+    <small>Your account's wallet identifier</small>
+  </article>
 </div>
+
 <div class="content-grid dashboard-grid">
   <section class="panel">
     <div class="panel-head"><div><h2>Send TBC</h2><p class="muted">Send to another registered user by wallet address.</p></div></div>
