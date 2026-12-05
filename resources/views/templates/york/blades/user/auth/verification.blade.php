@@ -1,142 +1,103 @@
 @extends('templates.york.blades.layouts.auth')
 
 @section('content')
-    @if ($user->wallet_verification_status === 'pending')
 
-    <h2>Verification Pending</h2>
+<div class="verification-container">
 
-    <p>
-        Your TBC wallet ID has been submitted successfully.
-        Our administration team is reviewing your submission.
-    </p>
+    @if ($user->wallet_verification_status === 'approved')
 
-    <p><strong>Submitted Wallet ID:</strong></p>
+        <h2>Wallet Verified Successfully</h2>
 
-    <input type="text"
-        value="{{ $user->tbc_wallet_id }}"
-        readonly>
+        <p>Your TBC wallet ID has been approved. You can now access your dashboard.</p>
 
-    <p style="color:#b7791f;">
-        Please wait for admin confirmation before accessing your dashboard.
-    </p>
+        <a href="{{ url('user/dashboard') }}">
+            Go to Dashboard
+        </a>
 
-@elseif ($user->wallet_verification_status === 'rejected')
+    @elseif ($user->wallet_verification_status === 'pending')
 
-    <h2>Wallet Verification Rejected</h2>
+        <h2>Verification Pending</h2>
 
-    <p>
-        Your previous wallet submission was not approved.
-    </p>
-
-    @if($user->wallet_verification_note)
-        <p style="color:#d92d20;">
-            Admin Note: {{ $user->wallet_verification_note }}
+        <p>
+            Your TBC wallet ID has been submitted successfully.
+            Our administration team is reviewing your submission.
         </p>
-    @endif
 
-    <form method="POST" action="{{ route('verification.submit') }}">
-        @csrf
-
-        <label for="tbc_wallet_id">Submit Another TBC Wallet ID</label>
+        <p><strong>Submitted Wallet ID:</strong></p>
 
         <input type="text"
-            id="tbc_wallet_id"
-            name="tbc_wallet_id"
-            placeholder="Enter your TBC wallet ID"
-            required>
+            value="{{ $user->tbc_wallet_id }}"
+            readonly>
 
-        <button type="submit">Resubmit Wallet ID</button>
-    </form>
+        <p style="color:#b7791f;">
+            Please wait for admin confirmation before accessing your dashboard.
+        </p>
 
-@else
+    @elseif ($user->wallet_verification_status === 'rejected')
 
-    <h2>TBC Wallet Verification</h2>
+        <h2>Wallet Verification Rejected</h2>
 
-    <p>
-        Your email has been verified.
-        Please submit your TBC wallet ID for admin approval.
-    </p>
+        <p>
+            Your previous wallet submission was not approved.
+            Please review the admin note and submit another wallet ID.
+        </p>
 
-    <form method="POST" action="{{ url('user/verification') }}">
-        @csrf
+        @if($user->wallet_verification_note)
+            <p style="color:#d92d20;">
+                <strong>Admin Note:</strong>
+                {{ $user->wallet_verification_note }}
+            </p>
+        @endif
 
-        <label for="tbc_wallet_id">TBC Wallet ID</label>
+        <form method="POST" action="{{ route('verification.submit') }}">
+            @csrf
 
-        <input type="text"
-            id="tbc_wallet_id"
-            name="tbc_wallet_id"
-            placeholder="Enter your TBC wallet ID"
-            required>
+            <label for="tbc_wallet_id">Submit Another TBC Wallet ID</label>
 
-        <button type="submit">Submit Wallet ID</button>
-    </form>
+            <input type="text"
+                id="tbc_wallet_id"
+                name="tbc_wallet_id"
+                value="{{ old('tbc_wallet_id') }}"
+                placeholder="Enter your TBC wallet ID"
+                required>
 
-@endif
-@endsection
+            @error('tbc_wallet_id')
+                <p style="color:red;">{{ $message }}</p>
+            @enderror
 
-@section('scripts')
-    {{-- if google Captcha is enabled --}}
-    @if (getSetting('google_recaptcha') == 'enabled')
-        {!! NoCaptcha::renderJs() !!}
+            <button type="submit">Resubmit Wallet ID</button>
+        </form>
+
+    @else
+
+        <h2>TBC Wallet Verification</h2>
+
+        <p>
+            Your email has been verified.
+            Please submit your TBC wallet ID for admin approval.
+        </p>
+
+        <form method="POST" action="{{ route('verification.submit') }}">
+            @csrf
+
+            <label for="tbc_wallet_id">TBC Wallet ID</label>
+
+            <input type="text"
+                id="tbc_wallet_id"
+                name="tbc_wallet_id"
+                value="{{ old('tbc_wallet_id', $user->tbc_wallet_id) }}"
+                placeholder="Enter your TBC wallet ID"
+                required>
+
+            @error('tbc_wallet_id')
+                <p style="color:red;">{{ $message }}</p>
+            @enderror
+
+            <button type="submit">Submit Wallet ID</button>
+        </form>
+
     @endif
 
-    <script>
-        $(document).ready(function() {
-            let resendBtn = $('#resend-btn');
-            let countdownTimer = $('#countdown-timer');
-            let timerSeconds = $('#timer-seconds');
-            let timeLeft = 60;
-            let timerInterval;
+</div>
 
-            let storedThrottle = localStorage.getItem('login_resend_throttle_expiry');
-            let backendThrottle = @json($throttle ?? false);
-
-            if (backendThrottle) {
-                if (!storedThrottle || storedThrottle < new Date().getTime()) {
-                    let expiry = new Date().getTime() + (60 * 1000);
-                    localStorage.setItem('login_resend_throttle_expiry', expiry);
-                    storedThrottle = expiry;
-                }
-            }
-
-            if (storedThrottle) {
-                let now = new Date().getTime();
-                let distance = storedThrottle - now;
-
-                if (distance > 0) {
-                    timeLeft = Math.floor(distance / 1000);
-                    startTimer();
-                } else {
-                    localStorage.removeItem('login_resend_throttle_expiry');
-                }
-            }
-
-            function startTimer() {
-                resendBtn.prop('disabled', true);
-                countdownTimer.removeClass('hidden');
-
-                if (timerInterval) clearInterval(timerInterval);
-
-                timerInterval = setInterval(function() {
-                    timeLeft--;
-                    timerSeconds.text(timeLeft);
-
-                    if (timeLeft <= 0) {
-                        clearInterval(timerInterval);
-                        resendBtn.prop('disabled', false);
-                        countdownTimer.addClass('hidden');
-                        timeLeft = 60;
-                        localStorage.removeItem('login_resend_throttle_expiry');
-                    }
-                }, 1000);
-            }
-
-            $('form[action="{{ route('user.login.resend-otp') }}"]').on('submit', function() {
-                let expiry = new Date().getTime() + (60 * 1000);
-                localStorage.setItem('login_resend_throttle_expiry', expiry);
-                startTimer();
-            });
-
-        });
-    </script>
 @endsection
