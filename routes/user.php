@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\User\KycController;
@@ -5,7 +6,6 @@ use App\Http\Controllers\User\Auth\LoginController;
 use App\Http\Controllers\User\Auth\RegisterController;
 use App\Http\Controllers\User\DashboardController;
 use App\Http\Controllers\User\DepositController;
-
 use App\Http\Controllers\User\ReferralController;
 use App\Http\Controllers\User\Trading\TradingBotController;
 use App\Http\Controllers\User\Trading\CopyTradingController;
@@ -14,13 +14,14 @@ use App\Http\Controllers\User\WithdrawalController;
 use Illuminate\Support\Facades\Route;
 
 
-// Only Authenticated Users can access these routes
+// Only Guests can access these routes
 Route::middleware(['guest'])->group(function () {
     Route::get('/register', [RegisterController::class, 'index'])->name('register');
     Route::post('/register', [RegisterController::class, 'registerValidate'])->name('register-validate');
     Route::post('/email-verification', [RegisterController::class, 'emailVerification'])->name('email-verification');
     Route::post('/resend-verification', [RegisterController::class, 'resendVerification'])->name('resend-verification');
     Route::post('/register-cancel', [RegisterController::class, 'registerCancel'])->name('register-cancel');
+
     Route::get('/login', [LoginController::class, 'index'])->name('login');
     Route::post('/login', [LoginController::class, 'loginValidate'])->name('login.validate');
     Route::get('/login/{provider}', [LoginController::class, 'redirectToSocial'])->name('login.social');
@@ -35,7 +36,8 @@ Route::middleware(['guest'])->group(function () {
     Route::post('/reset-password', [LoginController::class, 'updatePassword'])->name('reset-password.update');
 });
 
-// OTP routes — user is already authenticated but not yet OTP-verified
+
+// OTP routes — user is authenticated but not yet OTP-verified
 Route::middleware(['auth'])->prefix('login')->name('login.')->group(function () {
     Route::get('/verify/otp', [LoginController::class, 'otp'])->name('otp');
     Route::post('/verify/otp', [LoginController::class, 'validateOtp'])->name('otp.validate');
@@ -43,14 +45,43 @@ Route::middleware(['auth'])->prefix('login')->name('login.')->group(function () 
 });
 
 
-// Only Authenticated users can access these routes
-Route::prefix('user')->middleware(['auth', 'otp.verified', 'user.status', 'user.kyc'])->group(function () {
-    // logout
-    Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->withoutMiddleware(['otp.verified', 'user.status', 'user.kyc']);
-    //Dashboard
+// Wallet verification routes
+// Users must be authenticated and OTP-verified to access these pages.
+// They do not need wallet approval to access the verification page.
+Route::prefix('user')->middleware(['auth', 'otp.verified'])->group(function () {
+    Route::get('/verification', [RegisterController::class, 'verification'])
+        ->name('verification');
+
+    Route::post('/verification', [RegisterController::class, 'submitVerification'])
+        ->name('verification.submit');
+});
+
+
+// Only authenticated, OTP-verified, active, KYC-approved
+// and wallet-approved users can access these routes.
+Route::prefix('user')->middleware([
+    'auth',
+    'otp.verified',
+    'user.status',
+    'user.kyc',
+    'wallet.approved'
+])->group(function () {
+
+    // Logout
+    Route::post('/logout', [LoginController::class, 'logout'])
+        ->name('logout')
+        ->withoutMiddleware([
+            'otp.verified',
+            'user.status',
+            'user.kyc',
+            'wallet.approved'
+        ]);
+
+    // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/notification-mark-as-read', [DashboardController::class, 'notificationMarkAsRead'])->name('notification-mark-as-read');
     Route::post('/onboarding', [DashboardController::class, 'onboarding'])->name('onboarding')->middleware('sandbox');
+
     // KYC
     Route::get('/kyc', [KycController::class, 'index'])->name('kyc');
     Route::post('/kyc', [KycController::class, 'submitKyc'])->name('kyc.submit')->middleware('sandbox');
@@ -63,10 +94,11 @@ Route::prefix('user')->middleware(['auth', 'otp.verified', 'user.status', 'user.
         Route::get('/pending', [DepositController::class, 'byScope'])->name('pending');
         Route::get('/failed', [DepositController::class, 'byScope'])->name('failed');
         Route::get('/new', [DepositController::class, 'newDeposit'])->name('new');
-        Route::get("/view/{transaction_reference}", [DepositController::class, 'viewDeposit'])->name('view');
+        Route::get('/view/{transaction_reference}', [DepositController::class, 'viewDeposit'])->name('view');
         Route::get('receipt/{transaction_reference}', [DepositController::class, 'downloadReceipt'])->name('receipt');
         Route::post('/generate-wallet', [DepositController::class, 'generateWallet'])->name('generate-wallet');
     });
+
 
     // Trading Bots
     Route::prefix('trading-bots')->name('trading-bots.')->group(function () {
@@ -76,6 +108,7 @@ Route::prefix('user')->middleware(['auth', 'otp.verified', 'user.status', 'user.
         Route::get('daily-summary', [TradingBotController::class, 'dailySummary'])->name('daily-summary');
         Route::post('/activate', [TradingBotController::class, 'activate'])->name('activate');
     });
+
 
     // Copy Trading
     Route::prefix('copy-trading')->name('copy-trading.')->group(function () {
@@ -87,15 +120,14 @@ Route::prefix('user')->middleware(['auth', 'otp.verified', 'user.status', 'user.
     });
 
 
-
-
     // Transactions
     Route::get('transactions', [TransactionController::class, 'index'])->name('transactions');
 
-    // referrals
+    // Referrals
     Route::get('referrals', [ReferralController::class, 'index'])->name('referrals');
 
-    // Withdrawal
+
+    // Withdrawals
     Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
         Route::get('/', [WithdrawalController::class, 'index'])->name('index');
         Route::get('/approved', [WithdrawalController::class, 'byScope'])->name('approved');
@@ -108,6 +140,7 @@ Route::prefix('user')->middleware(['auth', 'otp.verified', 'user.status', 'user.
         Route::get('/get-rate', [WithdrawalController::class, 'getRate'])->name('get-rate');
     });
 
+
     // Account Settings
     Route::prefix('account')->name('account.')->middleware('sandbox')->group(function () {
         Route::get('/profile', [\App\Http\Controllers\User\AccountController::class, 'profile'])->name('profile');
@@ -116,4 +149,5 @@ Route::prefix('user')->middleware(['auth', 'otp.verified', 'user.status', 'user.
         Route::post('/password', [\App\Http\Controllers\User\AccountController::class, 'passwordUpdate'])->name('password.update');
         Route::post('/sessions/logout-other', [\App\Http\Controllers\User\AccountController::class, 'logoutOtherDevices'])->name('sessions.logout-other');
     });
+
 });
