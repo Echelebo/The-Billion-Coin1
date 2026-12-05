@@ -44,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'user.status' => \App\Http\Middleware\CheckUserStatus::class,
             'user.kyc' => \App\Http\Middleware\KycMiddleware::class,
             'sandbox' => \App\Http\Middleware\SandBoxModeMiddleware::class,
+            'wallet.approved' => \App\Http\Middleware\EnsureWalletApproved::class,
         ]);
 
         $middleware->redirectGuestsTo(function ($request) {
