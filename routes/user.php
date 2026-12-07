@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\User\KycController;
@@ -14,7 +13,7 @@ use App\Http\Controllers\User\WithdrawalController;
 use Illuminate\Support\Facades\Route;
 
 
-// Only Guests can access these routes
+// Guest routes: registration, login and password recovery.
 Route::middleware(['guest'])->group(function () {
     Route::get('/register', [RegisterController::class, 'index'])->name('register');
     Route::post('/register', [RegisterController::class, 'registerValidate'])->name('register-validate');
@@ -37,7 +36,7 @@ Route::middleware(['guest'])->group(function () {
 });
 
 
-// OTP routes — user is authenticated but not yet OTP-verified
+// Login OTP routes: the user is authenticated but has not completed login OTP yet.
 Route::middleware(['auth'])->prefix('login')->name('login.')->group(function () {
     Route::get('/verify/otp', [LoginController::class, 'otp'])->name('otp');
     Route::post('/verify/otp', [LoginController::class, 'validateOtp'])->name('otp.validate');
@@ -45,35 +44,34 @@ Route::middleware(['auth'])->prefix('login')->name('login.')->group(function () 
 });
 
 
-// Wallet verification routes
-// Users must be authenticated and OTP-verified to access these pages.
-// They do not need wallet approval to access the verification page.
-// Wallet Verification Routes
-Route::prefix('user')->name('user.')->middleware(['auth', 'otp.verified'])->group(function () {
+// Wallet verification routes.
+// These must remain OUTSIDE the wallet.approved and user.kyc protected group,
+// otherwise an unapproved user could be redirected in a loop or blocked from submitting a wallet ID.
+Route::prefix('user')->middleware(['auth', 'otp.verified'])->group(function () {
     Route::get('/verification', [RegisterController::class, 'verification'])->name('verification');
     Route::post('/verification', [RegisterController::class, 'submitVerification'])->name('verification.submit');
+});
 
-    });
 
-
-// Only authenticated, OTP-verified, active, KYC-approved
-// and wallet-approved users can access these routes.
+// Authenticated user routes.
+// Wallet approval is checked before KYC so users who have not yet submitted
+// their TBC wallet ID can reach the wallet verification page first.
 Route::prefix('user')->middleware([
     'auth',
     'otp.verified',
     'user.status',
+    'wallet.approved',
     'user.kyc',
-    'wallet.approved'
 ])->group(function () {
 
-    // Logout
+    // Logout must remain available even when wallet verification is pending/rejected.
     Route::post('/logout', [LoginController::class, 'logout'])
         ->name('logout')
         ->withoutMiddleware([
             'otp.verified',
             'user.status',
+            'wallet.approved',
             'user.kyc',
-            'wallet.approved'
         ]);
 
     // Dashboard
@@ -94,7 +92,7 @@ Route::prefix('user')->middleware([
         Route::get('/failed', [DepositController::class, 'byScope'])->name('failed');
         Route::get('/new', [DepositController::class, 'newDeposit'])->name('new');
         Route::get('/view/{transaction_reference}', [DepositController::class, 'viewDeposit'])->name('view');
-        Route::get('receipt/{transaction_reference}', [DepositController::class, 'downloadReceipt'])->name('receipt');
+        Route::get('/receipt/{transaction_reference}', [DepositController::class, 'downloadReceipt'])->name('receipt');
         Route::post('/generate-wallet', [DepositController::class, 'generateWallet'])->name('generate-wallet');
     });
 
@@ -104,7 +102,7 @@ Route::prefix('user')->middleware([
         Route::get('/', [TradingBotController::class, 'index'])->name('index');
         Route::get('/activations', [TradingBotController::class, 'activations'])->name('activations');
         Route::get('/logs', [TradingBotController::class, 'logs'])->name('logs');
-        Route::get('daily-summary', [TradingBotController::class, 'dailySummary'])->name('daily-summary');
+        Route::get('/daily-summary', [TradingBotController::class, 'dailySummary'])->name('daily-summary');
         Route::post('/activate', [TradingBotController::class, 'activate'])->name('activate');
     });
 
@@ -120,10 +118,10 @@ Route::prefix('user')->middleware([
 
 
     // Transactions
-    Route::get('transactions', [TransactionController::class, 'index'])->name('transactions');
+    Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions');
 
     // Referrals
-    Route::get('referrals', [ReferralController::class, 'index'])->name('referrals');
+    Route::get('/referrals', [ReferralController::class, 'index'])->name('referrals');
 
 
     // Withdrawals
@@ -148,5 +146,4 @@ Route::prefix('user')->middleware([
         Route::post('/password', [\App\Http\Controllers\User\AccountController::class, 'passwordUpdate'])->name('password.update');
         Route::post('/sessions/logout-other', [\App\Http\Controllers\User\AccountController::class, 'logoutOtherDevices'])->name('sessions.logout-other');
     });
-
 });
