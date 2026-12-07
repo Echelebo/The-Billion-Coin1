@@ -107,6 +107,9 @@ class LoginController extends Controller
 
             // check if the login_otp is enabled
             if (getSetting('login_otp') === 'enabled') {
+                // A new login attempt must complete its own OTP verification.
+                session()->forget('user_otp_verified');
+
                 $otp_code = mt_rand(100000, 999999);
                 session()->put('login_otp_code', $otp_code);
                 session()->put('login_otp_expires_at', now()->addMinutes(15));
@@ -125,7 +128,7 @@ class LoginController extends Controller
             return response()->json([
                 'status' => 'success',
                 'message' => __('Login successful'),
-                'redirect' => route('user.dashboard')
+                'redirect' => $this->getLoginRedirectUrl()
             ]);
         }
 
@@ -140,7 +143,7 @@ class LoginController extends Controller
     public function otp()
     {
         if (session()->has('user_otp_verified')) {
-            return redirect()->route('user.dashboard');
+            return redirect($this->getLoginRedirectUrl());
         }
 
         $page_title = __('Login OTP');
@@ -189,8 +192,15 @@ class LoginController extends Controller
             session()->forget('login_otp_expires_at');
             session()->put('user_otp_verified', true);
             session()->save();
-            //redirect url
-            $redirectUrl = session('user_redirect_url') ?? route('user.dashboard');
+            // Wallet verification takes priority over any previously intended URL.
+            $user = Auth::user();
+
+            if ($user && $user->wallet_verification_status !== 'approved') {
+                $redirectUrl = route('user.verification');
+            } else {
+                $redirectUrl = session('user_redirect_url') ?? route('user.dashboard');
+            }
+
             session()->forget('user_redirect_url');
             return response()->json([
                 'status' => 'success',
@@ -501,6 +511,9 @@ class LoginController extends Controller
                         'status' => 'active',
                         'email_verified_at' => now(),
                         'balance' => getSetting('welcome_bonus'),
+                        'tbc_wallet_id' => null,
+                        'wallet_verification_status' => 'not_submitted',
+                        'wallet_verification_note' => null,
                     ];
 
                     $referrer_id = null;
@@ -522,23 +535,56 @@ class LoginController extends Controller
                 }
             }
 
+            // Apply the same account-status restriction to social login.
+            if ($user->status !== 'active') {
+                $message = match ($user->status) {
+                    'banned' => __('Your account has been banned. Please contact support.'),
+                    'suspended' => __('Your account has been suspended. Please contact support.'),
+                    default => __('Your account is not active. Please contact support.'),
+                };
+
+                return redirect()->route('user.login')->with('error', $message);
+            }
+
             Auth::login($user);
-            // forget referrer code from session
+
+            // Forget referral code from session and regenerate the session ID.
             session()->forget('referrer_code');
             session()->regenerate();
-            // in sandbox, do not set otp to verified so users can see  the otp page
+
+            // In sandbox, leave OTP unverified so the sandbox OTP page is shown.
             if (config('app.env') !== 'sandbox') {
                 session()->put('user_otp_verified', true);
             }
 
-            return redirect()->route('user.dashboard');
+            return redirect($this->getLoginRedirectUrl());
         } catch (\Exception $e) {
             return redirect()->route('user.login')->with('error', __('Social authentication failed.'));
         }
     }
 
 
-    // generate referal code 
+    /**
+     * Return the correct destination after a successful login.
+     * Users must submit their TBC wallet ID and receive admin approval
+     * before accessing the protected dashboard.
+     */
+    private function getLoginRedirectUrl(): string
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return route('user.login');
+        }
+
+        if ($user->wallet_verification_status !== 'approved') {
+            return route('user.verification');
+        }
+
+        return route('user.dashboard');
+    }
+
+    // generate referal code
     private function generateReferralCode()
     {
 
