@@ -51,7 +51,8 @@ Route::middleware(['auth'])->prefix('login')->name('login.')->group(function () 
 // Wallet Verification Routes
 Route::prefix('user')->name('user.')->middleware(['auth', 'otp.verified'])->group(function () {
     Route::get('/verification', [RegisterController::class, 'verification'])->name('verification');
-    Route::post('/verification', [RegisterController::class, 'submitVerification'])->name('wallet-verification');
+    Route::post('/verification', [RegisterController::class, 'submitVerification'])->name('verification.submit');
+
     });
 
 
