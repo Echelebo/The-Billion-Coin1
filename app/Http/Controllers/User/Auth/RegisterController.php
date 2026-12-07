@@ -19,7 +19,7 @@ class RegisterController extends Controller
         $page_title = __('Register');
         $template = config('site.template');
 
-        // Check referral code
+        // Check if referral code exists in the request
         if (request()->has('ref')) {
             $referrer_code = strtoupper(request()->ref);
             session()->put('referrer_code', $referrer_code);
@@ -38,12 +38,12 @@ class RegisterController extends Controller
         // Dynamic login methods
         $login_methods = json_decode(getSetting('login_methods'), true) ?? [];
 
-        // Filter disabled methods
+        // Filter out disabled methods
         $login_methods = array_filter($login_methods, function ($method) {
             return isset($method['status']) && $method['status'] === 'enabled';
         });
 
-        // Check if only email is enabled
+        // If only email is enabled, show email login form
         $only_email = count($login_methods) === 1 && isset($login_methods['email']);
 
         return view(
@@ -56,7 +56,7 @@ class RegisterController extends Controller
     // Validate registration
     public function registerValidate(Request $request)
     {
-        // Sandbox restriction
+        // In sandbox only login using Google
         if (config('app.env') == 'sandbox') {
             return response()->json([
                 'status' => 'error',
@@ -81,13 +81,13 @@ class RegisterController extends Controller
 
         $validated = $request->validate($rules);
 
-        // Referral processing
         $referrer_id = null;
 
         $referrar_code = session()->get('referrer_code')
             ?? $request->referral_code
             ?? null;
 
+        // Check referral code and get referrer
         if ($referrar_code) {
             $referrer_code = strtoupper($referrar_code);
 
@@ -101,7 +101,7 @@ class RegisterController extends Controller
         $validated['referrer_id'] = $referrer_id;
         $validated['balance'] = getSetting('welcome_bonus');
 
-        // Generate registration OTP ID
+        // Generate unique ID for this registration attempt
         $validated['otp_id'] = str_replace(
             ['.', '@', '+'],
             '_',
@@ -110,19 +110,16 @@ class RegisterController extends Controller
 
         session()->put('register_info', $validated);
 
-        // If email verification is disabled
+        // If email verification is disabled, create the user
+        // and proceed directly to wallet verification.
         if (getSetting('email_verification') === 'disabled') {
 
-            $user = $this->storeUser($validated);
-
-            // Mark email verified when OTP is disabled
-            $user->email_verified_at = now();
-            $user->save();
+            $this->storeUser($validated);
 
             return response()->json([
                 'status' => 'success',
-                'message' => __('Registration successful. Please submit your TBC wallet ID.'),
-                'redirect' => url('user/verification')
+                'message' => __('Registration successful. Please submit your TBC wallet ID for verification.'),
+                'redirect' => route('user.verification'),
             ]);
         }
 
@@ -143,7 +140,7 @@ class RegisterController extends Controller
             $otp_code
         );
 
-        // Resend throttle
+        // Set initial resend throttle for 60 seconds
         cache()->put(
             'resend_throttle_' . $validated['otp_id'],
             true,
@@ -152,7 +149,7 @@ class RegisterController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => __('Registration successful, please verify your email')
+            'message' => __('Registration successful, please verify your email'),
         ]);
     }
 
@@ -170,7 +167,7 @@ class RegisterController extends Controller
     }
 
 
-    // Store registered user
+    // Store the user
     private function storeUser($validated)
     {
         $locale = Session::get('locale') ?? config('app.locale');
@@ -187,9 +184,15 @@ class RegisterController extends Controller
         $user->balance = $validated['balance'];
         $user->lang = $locale;
 
-        // Initial wallet verification status
-        $user->wallet_verification_status = 'not_submitted';
+        // Initialize TBC wallet verification
         $user->tbc_wallet_id = null;
+        $user->wallet_verification_status = 'not_submitted';
+        $user->wallet_verification_note = null;
+
+        // If email verification is disabled, mark email as verified
+        if (getSetting('email_verification') === 'disabled') {
+            $user->email_verified_at = now();
+        }
 
         $user->save();
 
@@ -197,7 +200,8 @@ class RegisterController extends Controller
         app(\App\Services\UserWalletProvisionerService::class)
             ->provisionWallets($user);
 
-        // Record welcome bonus
+
+        // Record welcome bonus transaction if bonus is greater than zero
         if ($validated['balance'] > 0) {
 
             $amount = $validated['balance'];
@@ -232,19 +236,24 @@ class RegisterController extends Controller
             recordNotificationMessage($user, $title, $body);
         }
 
+
         // Send welcome email
         sendWelcomeEmail($user);
 
-        // Clear registration session
+
+        // Remove registration data from session
         session()->forget('register_info');
+
+        // Remove referral code from session
         session()->forget('referrer_code');
 
-        // Automatically log user in
+        // Automatically log the user in
         Auth::login($user);
 
         $user->refresh();
 
-        // Referral notification
+
+        // Get the referrer
         if ($user->referrer_id) {
 
             $referrer = $user->referrer;
@@ -291,45 +300,114 @@ class RegisterController extends Controller
         if (!$otp_code) {
             return response()->json([
                 'status' => 'error',
-                'message' => __('Invalid or expired OTP code')
+                'message' => __('Invalid or expired OTP code'),
             ]);
         }
 
-        $validated['otp_code'] = (int) $validated['otp_code'];
-
-        if ($otp_code !== $validated['otp_code']) {
-            return response()->json([
-                'status' => 'error',
-                'message' => __('Invalid OTP code')
-            ]);
-        }
-
-        // Ensure registration session exists
+        // Check registration session
         $register_info = session()->get('register_info');
 
-        if (!$register_info || strtolower($register_info['email']) !== strtolower($validated['email'])) {
+        if (!$register_info || $register_info['email'] !== $validated['email']) {
             return response()->json([
                 'status' => 'error',
-                'message' => __('Registration session expired. Please register again.')
+                'message' => __('Registration session expired. Please register again.'),
             ]);
         }
 
-        // Create user
+        // Compare OTP
+        $validated['otp_code'] = (int) $validated['otp_code'];
+
+        if ((int) $otp_code !== $validated['otp_code']) {
+            return response()->json([
+                'status' => 'error',
+                'message' => __('Invalid OTP code'),
+            ]);
+        }
+
+        // Create user and automatically log in
         $user = $this->storeUser($register_info);
 
-        // Mark email verified
+        // Mark email as verified
         $user->email_verified_at = now();
         $user->save();
 
-        // Remove used OTP
+        // Remove used OTP and resend throttle
         cache()->forget('otp_' . $otp_id);
         cache()->forget('resend_throttle_' . $otp_id);
 
+        // Redirect to TBC wallet verification instead of dashboard
         return response()->json([
             'status' => 'success',
             'message' => __('Email verified successfully. Please submit your TBC wallet ID.'),
-            'redirect' => url('user/verification')
+            'redirect' => route('user.verification'),
         ]);
+    }
+
+
+    // Display TBC wallet verification page
+    public function verification()
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        // Already approved users can access dashboard
+        if ($user->wallet_verification_status === 'approved') {
+            return redirect()->route('user.dashboard');
+        }
+
+        $template = config('site.template');
+
+        return view(
+            "templates.$template.blades.user.auth.verification",
+            compact('user')
+        );
+    }
+
+
+    // Submit TBC wallet ID for admin verification
+    public function submitVerification(Request $request)
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        // Approved users do not need to submit again
+        if ($user->wallet_verification_status === 'approved') {
+            return redirect()->route('user.dashboard');
+        }
+
+        // Do not allow another submission while one is pending
+        if ($user->wallet_verification_status === 'pending') {
+            return redirect()
+                ->route('user.verification')
+                ->with('info', __('Your TBC wallet ID is already submitted and awaiting admin approval.'));
+        }
+
+        // Validate submitted wallet ID
+        $validated = $request->validate([
+            'tbc_wallet_id' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('users', 'tbc_wallet_id')->ignore($user->id),
+            ],
+        ]);
+
+        // Save wallet ID and set status to pending
+        $user->tbc_wallet_id = trim($validated['tbc_wallet_id']);
+        $user->wallet_verification_status = 'pending';
+        $user->wallet_verification_note = null;
+
+        $user->save();
+
+        return redirect()
+            ->route('user.verification')
+            ->with('success', __('Your TBC wallet ID has been submitted successfully. Please wait for admin approval.'));
     }
 
 
@@ -343,7 +421,7 @@ class RegisterController extends Controller
                 'status' => 'error',
                 'message' => __('Session expired, please register again'),
                 'action' => 'redirect',
-                'redirect_to' => route('user.register')
+                'redirect_to' => route('user.register'),
             ]);
         }
 
@@ -351,20 +429,21 @@ class RegisterController extends Controller
         if (cache()->has('resend_throttle_' . $register_info['otp_id'])) {
             return response()->json([
                 'status' => 'error',
-                'message' => __('Please wait before requesting a new code')
+                'message' => __('Please wait before requesting a new code'),
             ]);
         }
 
-        // Generate new OTP
+        // Generate new six-digit OTP
         $otp_code = mt_rand(100000, 999999);
 
+        // Store OTP for 15 minutes
         cache()->put(
             'otp_' . $register_info['otp_id'],
             $otp_code,
             now()->addMinutes(15)
         );
 
-        // Set resend throttle
+        // Set resend throttle for 60 seconds
         cache()->put(
             'resend_throttle_' . $register_info['otp_id'],
             true,
@@ -380,12 +459,12 @@ class RegisterController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => __('Verification code resent successfully.')
+            'message' => __('Verification code resent successfully.'),
         ]);
     }
 
 
-    // Cancel registration
+    // Cancel registration and clear session
     public function registerCancel()
     {
         session()->forget('register_info');
@@ -394,77 +473,7 @@ class RegisterController extends Controller
             'status' => 'success',
             'message' => __('Registration cancelled'),
             'action' => 'redirect',
-            'redirect_to' => route('user.register')
+            'redirect_to' => route('user.register'),
         ]);
-    }
-
-
-    // Show TBC wallet verification page
-    public function verification()
-    {
-        $user = Auth::user();
-
-        if (!$user) {
-            return redirect()->route('user.login');
-        }
-
-        // Already approved
-        if ($user->wallet_verification_status === 'approved') {
-            return redirect('user/dashboard');
-        }
-
-        return view(
-            'user.auth.verification',
-            compact('user')
-        );
-    }
-
-
-    // Submit TBC wallet ID
-    public function submitVerification(Request $request)
-    {
-        $user = Auth::user();
-
-        if (!$user) {
-            return redirect()->route('user.login');
-        }
-
-        // Already approved
-        if ($user->wallet_verification_status === 'approved') {
-            return redirect('user/dashboard');
-        }
-
-        // Prevent duplicate submission while pending
-        if ($user->wallet_verification_status === 'pending') {
-            return back()->with(
-                'info',
-                'Your TBC wallet ID is awaiting admin approval.'
-            );
-        }
-
-        $validated = $request->validate([
-            'tbc_wallet_id' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('users', 'tbc_wallet_id')->ignore($user->id)
-            ]
-        ]);
-
-        // Save submitted wallet
-        $user->tbc_wallet_id = trim($validated['tbc_wallet_id']);
-
-        // Set status to pending
-        $user->wallet_verification_status = 'pending';
-
-        // Clear previous rejection note
-        $user->wallet_verification_note = null;
-
-        $user->save();
-
-        return redirect('user/verification')->with(
-            'success',
-            'Your TBC wallet ID has been submitted successfully. Please wait for admin approval.'
-        );
     }
 }

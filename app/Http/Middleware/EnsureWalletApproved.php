@@ -17,7 +17,8 @@ class EnsureWalletApproved
         }
 
         if ($user->wallet_verification_status !== 'approved') {
-            return redirect()->route('verification');
+
+            return redirect()->route('user.verification');
         }
 
         return $next($request);

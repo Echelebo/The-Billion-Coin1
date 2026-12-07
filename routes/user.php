@@ -48,13 +48,11 @@ Route::middleware(['auth'])->prefix('login')->name('login.')->group(function () 
 // Wallet verification routes
 // Users must be authenticated and OTP-verified to access these pages.
 // They do not need wallet approval to access the verification page.
-Route::prefix('user')->middleware(['auth', 'otp.verified'])->group(function () {
-    Route::get('/verification', [RegisterController::class, 'verification'])
-        ->name('verification');
-
-    Route::post('/verification', [RegisterController::class, 'submitVerification'])
-        ->name('verification.submit');
-});
+// Wallet Verification Routes
+Route::prefix('user')->name('user.')->middleware(['auth', 'otp.verified'])->group(function () {
+    Route::get('/verification', [RegisterController::class, 'verification'])->name('verification');
+    Route::post('/verification', [RegisterController::class, 'submitVerification'])->name('verification.submit');
+    });
 
 
 // Only authenticated, OTP-verified, active, KYC-approved

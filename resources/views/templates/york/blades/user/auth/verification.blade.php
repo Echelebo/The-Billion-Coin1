@@ -10,7 +10,7 @@
 
         <p>Your TBC wallet ID has been approved. You can now access your dashboard.</p>
 
-        <a href="{{ url('user/dashboard') }}">
+        <a href="{{ route('user.dashboard') }}">
             Go to Dashboard
         </a>
 
