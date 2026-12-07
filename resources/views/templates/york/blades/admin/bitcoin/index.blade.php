@@ -284,14 +284,14 @@
     </div>
 @endsection
 
-@push('script')
+@push('scripts')
 <script>
     let revealedBitcoinPrivateKey = '';
 
     function generateBitcoinWallet(force = false) {
         let title = '{{ __('Generate Master Wallet') }}';
         let text = '{{ __('Are you sure you want to generate a new Bitcoin master wallet? This will create a secure, encrypted public/private key pair.') }}';
-        
+
         if (force) {
             title = '{{ __('Regenerate Master Wallet') }}';
             text = '{{ __('WARNING: Regenerating will replace the existing master wallet. Make sure to withdraw any balances first!') }}';
