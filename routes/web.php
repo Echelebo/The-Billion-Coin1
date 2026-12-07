@@ -43,4 +43,38 @@ Route::get('terms-and-conditions', [HomeController::class, 'termsAndConditions']
 Route::get('risk-disclosure', [HomeController::class, 'riskDisclosure'])->name('risk-disclosure');
 
 
-// Auth Routes
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/run-laravel-maintenance', function () {
+
+    // Clear Laravel caches
+    Artisan::call('optimize:clear');
+    $clearOutput = Artisan::output();
+
+    // List user verification routes
+    Artisan::call('route:list', [
+        '--path' => 'user/verification'
+    ]);
+    $verificationRoutes = Artisan::output();
+
+    // List user dashboard routes
+    Artisan::call('route:list', [
+        '--path' => 'user/dashboard'
+    ]);
+    $dashboardRoutes = Artisan::output();
+
+    return response(
+        "<h2>Laravel Maintenance Results</h2>
+        <h3>1. Optimize Clear</h3>
+        <pre>{$clearOutput}</pre>
+        <h3>2. User Verification Routes</h3>
+        <pre>{$verificationRoutes}</pre>
+        <h3>3. User Dashboard Routes</h3>
+        <pre>{$dashboardRoutes}</pre>",
+        200,
+        ['Content-Type' => 'text/html; charset=UTF-8']
+    );
+
+})->middleware('auth');
