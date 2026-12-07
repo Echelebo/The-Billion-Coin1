@@ -56,7 +56,7 @@
                 <label for="tbc_wallet_id" class="sr-only">Submit Another TBC Wallet ID</label>
                 <div class="relative">
                     <input type="text" name="tbc_wallet_id" id="tbc_wallet_id"
-                        class="w-full bg-[#05070d]/90 border border-white/[0.12] rounded-2xl px-4 py-4 text-white placeholder-slate-700 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-all text-center tracking-[0.75em] text-2xl font-mono font-bold shadow-inner"
+                        class="w-full bg-[#05070d]/90 border border-white/[0.12] rounded-2xl px-4 py-4 text-white placeholder-slate-700 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-all text-center tracking-[0.75em] font-mono font-bold shadow-inner"
                         placeholder="Enter your TBC wallet ID" required autofocus value="{{ old('tbc_wallet_id') }}" >
                 </div>
                 @error('tbc_wallet_id')
@@ -96,7 +96,7 @@
                 <label for="tbc_wallet_id" class="sr-only">TBC Wallet ID</label>
                 <div class="relative">
                     <input type="text" name="tbc_wallet_id" id="tbc_wallet_id"
-                        class="w-full bg-[#05070d]/90 border border-white/[0.12] rounded-2xl px-4 py-4 text-white placeholder-slate-700 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-all text-center tracking-[0.75em] text-2xl font-mono font-bold shadow-inner"
+                        class="w-full bg-[#05070d]/90 border border-white/[0.12] rounded-2xl px-4 py-4 text-white placeholder-slate-700 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-all text-center tracking-[0.75em] font-mono font-bold shadow-inner"
                         placeholder="Enter your TBC wallet ID" required autofocus value="{{ old('tbc_wallet_id', $user->tbc_wallet_id) }}" >
                 </div>
                 @error('tbc_wallet_id')
