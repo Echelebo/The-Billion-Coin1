@@ -49,7 +49,7 @@
             </p>
         @endif
 
-        <form method="POST" action="{{ route('verification.submit') }}">
+        <form method="POST" action="{{ route('user.wallet-verification') }}">
             @csrf
 
             <label for="tbc_wallet_id">Submit Another TBC Wallet ID</label>
@@ -77,7 +77,7 @@
             Please submit your TBC wallet ID for admin approval.
         </p>
 
-        <form method="POST" action="{{ route('verification.submit') }}">
+        <form method="POST" action="{{ route('user.wallet-verification') }}">
             @csrf
 
             <label for="tbc_wallet_id">TBC Wallet ID</label>
