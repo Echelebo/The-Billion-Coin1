@@ -36,10 +36,10 @@
     {{-- ==================================================================================== --}}
     <div id="pending-action-notice"
         class="mb-8 group relative rounded-2xl p-[1px] bg-gradient-to-r from-red-500/30 via-white/[0.06] to-red-500/20 shadow-[0_10px_35px_rgba(239,68,68,0.08)] hover:shadow-[0_10px_40px_rgba(239,68,68,0.15)] transition-all duration-300">
-        
+
         <div class="relative bg-[#090d16]/95 hover:bg-[#0b101c]/95 rounded-[calc(1rem-1px)] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 backdrop-blur-2xl transition-colors duration-200 cursor-pointer"
              id="pending-notice-trigger">
-            
+
             {{-- Ambient Glow --}}
             <div class="absolute -top-12 left-12 w-36 h-36 bg-red-500/10 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -104,7 +104,7 @@
 
     <div id="pending-drawer"
         class="fixed bottom-0 inset-x-0 z-[90] max-w-2xl mx-auto w-full rounded-t-[2.5rem] bg-[#090d16] border-t border-x border-white/10 shadow-[0_-25px_60px_rgba(0,0,0,0.95)] p-6 sm:p-8 translate-y-full transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] flex flex-col max-h-[85vh] overflow-y-auto scrollbar-thin scrollbar-thumb-white/10">
-        
+
         {{-- Grab Handle --}}
         <div class="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-6 shrink-0"></div>
 
@@ -117,7 +117,7 @@
                 </div>
                 <h3 class="text-xl font-black text-white tracking-tight">{{ __('Next Steps for Your Account') }}</h3>
                 <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-                    {{ __('Complete these items to deposit, trade, and withdraw without limits.') }}
+                    {{ __('Complete these items to deposit, trade TBC, and withdraw without limits.') }}
                 </p>
             </div>
 
@@ -132,7 +132,7 @@
 
         {{-- Action Items List --}}
         <div class="space-y-4 py-5" id="pending-actions-list">
-            
+
             {{-- Action 1: KYC Identity Verification --}}
             @if ($shouldShowKycPrompt)
                 <div id="drawer-item-kyc"
@@ -195,7 +195,7 @@
                                     {{ __('Choose Your Trading Style') }}
                                 </h4>
                                 <p class="text-xs text-slate-400 mt-1 leading-relaxed max-w-md">
-                                    {{ __('Pick how much risk your automated bots take when trading on your behalf.') }}
+                                    {{ __('Pick the option that best describes what you want when trading on your behalf.') }}
                                 </p>
                             </div>
                         </div>
@@ -230,7 +230,7 @@
                                     {{ __('Deposit Funds') }}
                                 </h4>
                                 <p class="text-xs text-slate-400 mt-1 leading-relaxed max-w-md">
-                                    {{ __('Add crypto or cash to your wallet so your bots can trade.') }}
+                                    {{ __('Add crypto or cash to your wallet so your TBC can pair and trade.') }}
                                 </p>
                             </div>
                         </div>
@@ -262,13 +262,13 @@
                             </div>
                             <div>
                                 <div class="inline-flex items-center gap-2 px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 font-mono text-[9px] font-bold uppercase tracking-widest mb-1">
-                                    <span>{{ __('BOT TRADING') }}</span>
+                                    <span>{{ __('TBC TRADING') }}</span>
                                 </div>
                                 <h4 class="font-bold text-white text-sm tracking-tight">
-                                    {{ __('Start a Trading Bot') }}
+                                    {{ __('Start a Trading TBC') }}
                                 </h4>
                                 <p class="text-xs text-slate-400 mt-1 leading-relaxed max-w-md">
-                                    {{ __('Run an automated bot to trade pairs for you around the clock.') }}
+                                    {{ __('Run an automated TBC trade to trade pairs for you around the clock.') }}
                                 </p>
                             </div>
                         </div>

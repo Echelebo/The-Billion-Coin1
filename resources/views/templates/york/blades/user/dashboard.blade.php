@@ -5,10 +5,10 @@
 
     {{-- Asymmetrical Split-Console Layout --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mb-12">
-        
+
         {{-- ==================== LEFT COLUMN: TELEMETRY & WEIGHTS ==================== --}}
         <div class="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
-            
+
             {{-- 1. TOTAL VALUE (Dominant Double-Bezel Card) --}}
             <div class="relative group double-bezel-outer p-1 overflow-hidden">
                 <div class="absolute inset-0 bg-[url('{{ asset('/assets/images/noise.svg') }}')] opacity-20 pointer-events-none"></div>
@@ -29,7 +29,7 @@
                         </h3>
                         <p class="text-slate-400 font-medium text-[10px] flex items-center gap-2">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            {{ __('Combined crypto and trading bot capital') }}
+                            {{ __('Combined crypto and TBC trading capital') }}
                         </p>
                     </div>
 
@@ -43,7 +43,7 @@
                         @if (moduleEnabled('trading_bot_module'))
                             {{-- Bot Balance --}}
                             <div class="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3.5 hover:bg-white/[0.05] transition-all cursor-pointer backdrop-blur-sm flex justify-between items-center">
-                                <span class="text-slate-400 text-xs font-bold uppercase tracking-wider">{{ __('Bot Balance') }}</span>
+                                <span class="text-slate-400 text-xs font-bold uppercase tracking-wider">{{ __('Active TBC Trading Balance') }}</span>
                                 <span class="text-sm font-bold text-white tracking-wide progress-value" data-value="{{ $bot_capital }}">{{ showAmount($bot_capital) }}</span>
                             </div>
                         @endif
@@ -83,7 +83,7 @@
 
         {{-- ==================== RIGHT COLUMN: CHARTS, INSIGHTS & LOGS ==================== --}}
         <div class="lg:col-span-8 space-y-8">
-            
+
             {{-- Header / Welcome --}}
             <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-2 md:gap-4">
                 <div>
@@ -91,7 +91,7 @@
                         {{ __('Portfolio Overview') }}
                     </h2>
                     <p class="text-slate-400 font-mono text-[9px] md:text-sm mt-0.5 md:mt-1 tracking-widest uppercase">
-                        {{ __('Account status and active trading bots') }}
+                        {{ __('Account status and active TBC trading') }}
                     </p>
                 </div>
             </div>
@@ -252,7 +252,7 @@
                 </div>
 
                 {{-- Wallet Addresses List --}}
-            
+
             </div>
 
             {{-- 5. Transaction Trend (Main Graph) --}}
