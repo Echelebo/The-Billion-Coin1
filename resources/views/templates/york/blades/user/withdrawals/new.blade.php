@@ -161,7 +161,11 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
-
+@if(session('success'))
+    <div class="mb-4 rounded-lg bg-green-100 border border-green-300 p-4 text-green-800">
+        {{ session('success') }}
+    </div>
+@endif
             {{-- Form --}}
             <form id="withdrawalForm" action="{{ route('user.withdrawals.new-validate') }}" method="POST" class="space-y-5">
                 @csrf
