@@ -213,208 +213,255 @@ class WithdrawalController extends Controller
     }
 
     // new withdrawal validate
-    public function newWithdrawalValidate(Request $request)
-    {
-        $request->validate([
-            'blockchain_id' => 'required|exists:blockchains,id',
-            'amount' => 'required|numeric|min:0.01',
-            'wallet_address' => 'required|string',
-        ]);
 
-        $blockchain = \App\Models\Blockchain::where('status', 'enabled')->find($request->blockchain_id);
-        if (!$blockchain) {
-            return response()->json([
-                'status' => 'error',
-                'message' => __('Selected blockchain is not available.'),
-            ], 422);
-        }
+public function newWithdrawalValidate(Request $request)
+{
+    $request->validate([
+        'blockchain_id' => 'required|exists:blockchains,id',
+        'amount' => 'required|numeric|min:0.01',
+        'wallet_address' => 'required|string|max:255',
+        'blockchain_token_id' => 'nullable|integer',
+        'token_id' => 'nullable|integer',
+    ]);
 
-        $tokenId = $request->blockchain_token_id ?? $request->token_id;
-        $token = \App\Models\BlockchainToken::where('blockchain_id', $blockchain->id)
-            ->where('status', 'enabled')
-            ->find($tokenId)
-            ?? \App\Models\BlockchainToken::where('status', 'enabled')->find($tokenId);
+    $blockchain = \App\Models\Blockchain::where('status', 'enabled')
+        ->find($request->blockchain_id);
 
-        if (!$token) {
-            return response()->json([
-                'status' => 'error',
-                'message' => __('Selected token is not supported.'),
-            ], 422);
-        }
+    if (!$blockchain) {
+        return response()->json([
+            'status' => 'error',
+            'message' => __('Selected blockchain is not available.')
+        ], 422);
+    }
 
+    $tokenId = $request->blockchain_token_id ?? $request->token_id;
 
-        $min_withdrawal = getSetting('min_withdrawal');
-        $max_withdrawal = getSetting('max_withdrawal');
-        $withdrawal_fee = getSetting('withdrawal_fee');
-        $website_currency = getSetting('currency');
+    $token = \App\Models\BlockchainToken::where('blockchain_id', $blockchain->id)
+        ->where('status', 'enabled')
+        ->find($tokenId);
 
-        $amount = $request->amount;
-        if ($amount > $max_withdrawal) {
-            return response()->json([
-                'status' => 'error',
-                'message' => __("Maximum withdrawal amount is :amount :currency", ['amount' => $max_withdrawal, 'currency' => $website_currency])
-            ], 422);
-        }
+    if (!$token) {
+        return response()->json([
+            'status' => 'error',
+            'message' => __('Selected token is not supported on this network.')
+        ], 422);
+    }
 
-        if ($amount < $min_withdrawal) {
-            return response()->json([
-                'status' => 'error',
-                'message' => __("Minimum withdrawal amount is :amount :currency", ['amount' => $min_withdrawal, 'currency' => $website_currency])
-            ], 422);
-        }
+    $min_withdrawal = (float) getSetting('min_withdrawal');
+    $max_withdrawal = (float) getSetting('max_withdrawal');
+    $withdrawal_fee = (float) getSetting('withdrawal_fee');
+    $website_currency = getSetting('currency');
 
-        $user = Auth::user();
-        if ($amount > $user->balance) {
-            return response()->json([
-                'status' => 'error',
-                'message' => __("Insufficient balance")
-            ], 422);
-        }
+    $amount = (float) $request->amount;
 
-        // Calculate fees and payable
-        $fee_percent = $withdrawal_fee;
-        $fee_amount = $amount * ($fee_percent / 100);
-        $amount_payable = $amount - $fee_amount;
+    if ($amount > $max_withdrawal) {
+        return response()->json([
+            'status' => 'error',
+            'message' => __("Maximum withdrawal amount is :amount :currency", [
+                'amount' => $max_withdrawal,
+                'currency' => $website_currency
+            ])
+        ], 422);
+    }
 
-        // Convert amount_payable to token currency
-        $token_currency = $token->symbol;
-        $conversion = rateConverter($amount_payable, $website_currency, $token_currency, 'token');
-        $rate = $conversion['exchange_rate'];
-        $converted_amount = $conversion['converted_amount'];
-        $ref = Str::orderedUuid();
+    if ($amount < $min_withdrawal) {
+        return response()->json([
+            'status' => 'error',
+            'message' => __("Minimum withdrawal amount is :amount :currency", [
+                'amount' => $min_withdrawal,
+                'currency' => $website_currency
+            ])
+        ], 422);
+    }
 
-        // Perform address validation for supported non-EVM blockchains
-        if (strtoupper($blockchain->code) === 'SOLANA') {
-            try {
-                $walletBytes = \App\Services\SolanaBase58::decode($request->wallet_address);
-                if (strlen($walletBytes) !== 32) {
-                    throw new \Exception();
-                }
-                if (!\App\Services\SolanaWalletGeneratorService::isOnCurve($walletBytes)) {
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => __('Recipient address is not a valid Solana wallet address.')
-                    ], 422);
-                }
-            } catch (\Exception $e) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => __('Invalid Solana wallet address format.')
-                ], 422);
+    // Validate recipient wallet address.
+    if (strtoupper($blockchain->code) === 'SOLANA') {
+        try {
+            $walletBytes = \App\Services\SolanaBase58::decode(
+                $request->wallet_address
+            );
+
+            if (strlen($walletBytes) !== 32 ||
+                !\App\Services\SolanaWalletGeneratorService::isOnCurve($walletBytes)) {
+                throw new \Exception();
             }
-        } elseif (strtoupper($blockchain->code) === 'TRON') {
-            $tronService = new \App\Services\TronWalletGeneratorService();
-            if (!$tronService->isValidAddress($request->wallet_address)) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => __('Recipient address is not a valid Tron wallet address.')
-                ], 422);
-            }
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => __('Invalid Solana wallet address.')
+            ], 422);
         }
 
-        // Debit User
-        $user->refresh();
-        $user->decrement('balance', $amount);
+    } elseif (strtoupper($blockchain->code) === 'TRON') {
 
-        // Populate withdrawal record
-        $withdrawal = new Withdrawal();
-        $withdrawal->user_id = Auth::id();
-        $withdrawal->blockchain_id = $blockchain->id;
-        $withdrawal->blockchain_token_id = $token->id;
-        $withdrawal->amount = $amount;
-        $withdrawal->converted_amount = $converted_amount;
-        $withdrawal->fee_percent = $fee_percent;
-        $withdrawal->fee_amount = $fee_amount;
-        $withdrawal->amount_payable = $amount_payable;
-        $withdrawal->exchange_rate = $rate;
-        $withdrawal->transaction_reference = $ref;
-        $withdrawal->transaction_hash = null;
-        $withdrawal->payment_proof = null;
-        $withdrawal->currency = $token_currency;
+        $tronService = new \App\Services\TronWalletGeneratorService();
 
-        $structured_data = [
-            'wallet_address' => $request->wallet_address,
-            'currency' => $token_currency,
-            'network' => $blockchain->name,
-        ];
-        $withdrawal->structured_data = json_encode($structured_data);
-        $withdrawal->auto_res_dump = null;
+        if (!$tronService->isValidAddress($request->wallet_address)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => __('Invalid Tron wallet address.')
+            ], 422);
+        }
+    }
 
-        // Check auto approve status
-        $autoApprove = getSetting('auto_approve_withdrawal', 'disabled');
-        if ($autoApprove === 'enabled') {
-            try {
-                if ($blockchain->code === 'solana') {
-                    $withdrawalService = new \App\Services\SolanaWithdrawalService();
-                } elseif ($blockchain->isEvm()) {
-                    $withdrawalService = new \App\Services\EthereumWithdrawalService();
-                } elseif ($blockchain->isTron()) {
-                    $withdrawalService = new \App\Services\TronWithdrawalService();
-                } elseif ($blockchain->isBitcoin()) {
-                    $withdrawalService = new \App\Services\BitcoinWithdrawalService();
-                } else {
-                    throw new \Exception(__('Blockchain network is not supported for automatic payouts.'));
-                }
-                $txHash = $withdrawalService->processPayout($withdrawal);
-                $withdrawal->transaction_hash = $txHash;
-                $withdrawal->status = 'completed';
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error('Auto-Payout Execution Failed: ' . $e->getMessage());
-                // Refund user
-                $user->increment('balance', $amount);
+    // Calculate withdrawal fee.
+    $fee_percent = $withdrawal_fee;
+    $fee_amount = $amount * ($fee_percent / 100);
+    $amount_payable = $amount - $fee_amount;
 
-                $msg = $e->getMessage();
-                if (strpos(strtolower($msg), 'simulation failed') !== false) {
-                    if (app()->environment('production')) {
-                        $msg = __('Withdrawal using :token is not available, try other tokens for withdrawal.', ['token' => $token->name]);
-                    } else {
-                        $msg = __('Insufficient balance in master wallet (Simulation failed).');
-                    }
-                }
+    // Calculate cryptocurrency conversion.
+    // This calculates the amount only; it does NOT send cryptocurrency.
+    $token_currency = $token->symbol;
 
-                return response()->json([
-                    'status' => 'error',
-                    'message' => $msg,
-                ], 400);
+    $conversion = rateConverter(
+        $amount_payable,
+        $website_currency,
+        $token_currency,
+        'token'
+    );
+
+    $rate = $conversion['exchange_rate'];
+    $converted_amount = $conversion['converted_amount'];
+
+    $ref = (string) Str::orderedUuid();
+
+    // Save withdrawal and deduct balance atomically.
+    try {
+
+        $result = DB::transaction(function () use (
+            $amount,
+            $fee_percent,
+            $fee_amount,
+            $amount_payable,
+            $converted_amount,
+            $rate,
+            $ref,
+            $blockchain,
+            $token,
+            $token_currency,
+            $request,
+            $website_currency
+        ) {
+
+            $user = \App\Models\User::where('id', Auth::id())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($amount > $user->balance) {
+                throw new \Exception('INSUFFICIENT_BALANCE');
             }
-        } else {
+
+            // Deduct requested amount from user's available balance.
+            $user->balance = $user->balance - $amount;
+            $user->save();
+
+            // Store withdrawal information.
+            $withdrawal = new Withdrawal();
+
+            $withdrawal->user_id = $user->id;
+            $withdrawal->blockchain_id = $blockchain->id;
+            $withdrawal->blockchain_token_id = $token->id;
+
+            $withdrawal->amount = $amount;
+            $withdrawal->converted_amount = $converted_amount;
+
+            $withdrawal->fee_percent = $fee_percent;
+            $withdrawal->fee_amount = $fee_amount;
+            $withdrawal->amount_payable = $amount_payable;
+
+            $withdrawal->exchange_rate = $rate;
+            $withdrawal->currency = $token_currency;
+
+            $withdrawal->transaction_reference = $ref;
+            $withdrawal->transaction_hash = null;
+            $withdrawal->payment_proof = null;
+
+            // Save wallet address and cryptocurrency information.
+            $withdrawal->structured_data = json_encode([
+                'wallet_address' => $request->wallet_address,
+                'currency' => $token_currency,
+                'crypto_name' => $token->name,
+                'network' => $blockchain->name,
+                'network_code' => $blockchain->code,
+            ]);
+
+            $withdrawal->auto_res_dump = null;
+
+            // ALL withdrawals require manual administrative approval.
             $withdrawal->status = 'pending';
+
+            $withdrawal->save();
+
+            return [
+                'withdrawal' => $withdrawal,
+                'user' => $user
+            ];
+        });
+
+    } catch (\Exception $e) {
+
+        if ($e->getMessage() === 'INSUFFICIENT_BALANCE') {
+            return response()->json([
+                'status' => 'error',
+                'message' => __('Insufficient balance.')
+            ], 422);
         }
 
-        $withdrawal->save();
-
-        if ($withdrawal->status === 'completed') {
-            // record complete transaction
-            recordTransaction($user, $amount, $website_currency, $converted_amount, $token_currency, $rate, 'debit', 'completed', $ref, "Completed Blockchain Payout", $user->balance);
-
-            // send notification
-            $title = 'Withdrawal Processed';
-            $message = __('Your withdrawal of :amount :currency has been successfully processed and sent to your wallet on-chain.', ['amount' => $amount_payable, 'currency' => $website_currency]);
-            recordNotificationMessage($user, $title, $message);
-
-            // send completed email
-            sendWithdrawalEmail("Withdrawal Completed", "Your on-chain payout request has been successfully processed and broadcast.", $withdrawal);
-        } else {
-            // record pending transaction
-            recordTransaction($user, $amount, $website_currency, $converted_amount, $token_currency, $rate, 'debit', 'completed', $ref, "Pending Blockchain Payout", $user->balance);
-
-            // send notification
-            $title = 'Withdrawal Submitted';
-            $message = __('Your withdrawal of :amount :currency is pending administrative review.', ['amount' => $amount_payable, 'currency' => $website_currency]);
-            recordNotificationMessage($user, $title, $message);
-
-            // send pending email
-            sendWithdrawalEmail("Withdrawal Pending Review", "Your on-chain withdrawal request is submitted and under review.", $withdrawal);
-        }
+        \Illuminate\Support\Facades\Log::error(
+            'Manual withdrawal submission failed: ' . $e->getMessage()
+        );
 
         return response()->json([
-            'status' => 'success',
-            'message' => $withdrawal->status === 'completed'
-                ? __('Withdrawal payout completed successfully.')
-                : __('Withdrawal request submitted for review.'),
-            'redirect' => route('user.withdrawals.view', $withdrawal->transaction_reference)
-        ]);
+            'status' => 'error',
+            'message' => __('Unable to submit withdrawal request. Please try again.')
+        ], 500);
     }
+
+    $withdrawal = $result['withdrawal'];
+    $user = $result['user'];
+
+    // Record the debit transaction.
+    recordTransaction(
+        $user,
+        $amount,
+        $website_currency,
+        $converted_amount,
+        $token_currency,
+        $rate,
+        'debit',
+        'completed',
+        $ref,
+        'Manual Withdrawal - Pending Approval',
+        $user->balance
+    );
+
+    // Notify user.
+    recordNotificationMessage(
+        $user,
+        'Withdrawal Submitted',
+        __('Your withdrawal request of :amount :currency has been submitted successfully and is awaiting manual administrative processing.', [
+            'amount' => $amount_payable,
+            'currency' => $website_currency
+        ])
+    );
+
+    // Send pending withdrawal email.
+    sendWithdrawalEmail(
+        'Withdrawal Pending Review',
+        'Your withdrawal request has been received. Our administration team will process it manually.',
+        $withdrawal
+    );
+
+    return response()->json([
+        'status' => 'success',
+        'message' => __('Withdrawal request submitted successfully. Awaiting administrative processing.'),
+        'redirect' => route(
+            'user.withdrawals.view',
+            $withdrawal->transaction_reference
+        )
+    ]);
+}
+
 
     public function getRate(Request $request)
     {
