@@ -47,12 +47,6 @@ Route::get('/system-cache-refresh', function (
     \Illuminate\Http\Request $request
 ) {
     // CHANGE THIS TO YOUR OWN LONG RANDOM SECRET
-    $secret = 'TBC-Refresh-2026-X9pL7mQ2vR8kN5';
-
-    // Verify the secret key
-    if (!hash_equals($secret, (string) $request->query('key'))) {
-        abort(403, 'Unauthorized access.');
-    }
 
     // Clear Laravel caches
     Artisan::call('optimize:clear');
