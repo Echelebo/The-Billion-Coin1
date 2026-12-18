@@ -13,7 +13,7 @@
         <div class="relative rounded-[2.5rem] p-1.5 bg-white/[0.03] border border-white/10 shadow-[0_0_80px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
             <div class="rounded-[calc(2.5rem-0.375rem)] p-8 sm:p-12 overflow-hidden relative"
                  style="background: linear-gradient(135deg, rgba(8,9,14,0.98) 0%, rgba(3,4,7,0.99) 100%);">
-                
+
                 <div class="absolute -top-24 -right-24 w-96 h-96 bg-accent-primary/10 rounded-full blur-3xl pointer-events-none"></div>
 
                 <div class="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
@@ -99,9 +99,9 @@
                     <div class="withdrawal-token-card group relative rounded-[2.5rem] p-1.5 bg-white/[0.03] border border-white/8 transition-all duration-300 hover:border-accent-primary/40 hover:shadow-[0_20px_40px_rgba(0,0,0,0.8)] cursor-pointer flex flex-col justify-between"
                          data-search="{{ strtolower($token['symbol']) }} {{ strtolower($token['name']) }} {{ collect($tokenGroup['blockchains'])->pluck('blockchain_code')->map(fn($code) => strtolower($code))->implode(' ') }}"
                          onclick="openWithdrawalModal({{ $tokenGroup['blockchains'][0]['blockchain_id'] ?? 0 }}, '{{ addslashes($tokenGroup['blockchains'][0]['blockchain_name'] ?? '') }}', {{ json_encode($tokenGroup['blockchains']) }}, {{ $token['id'] ?? 0 }}, '{{ addslashes($token['symbol']) }}')">
-                        
+
                         <div class="rounded-[calc(2.5rem-0.375rem)] p-7 space-y-6" style="background: linear-gradient(145deg, rgba(10,12,18,0.96) 0%, rgba(5,6,10,0.99) 100%);">
-                            
+
                             <div class="flex items-start justify-between gap-4">
                                 <div class="relative shrink-0">
                                     <div class="absolute -inset-1 bg-gradient-to-tr from-accent-primary to-purple-500 rounded-2xl blur opacity-20 group-hover:opacity-60 transition-opacity"></div>
@@ -150,7 +150,7 @@
 <div id="withdrawalModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 overflow-y-auto animate-in fade-in duration-200">
     <div class="relative w-full max-w-lg rounded-[2.5rem] p-1.5 bg-white/10 border border-white/15 shadow-2xl my-auto max-h-[90vh] flex flex-col">
         <div class="rounded-[calc(2.5rem-0.375rem)] p-6 sm:p-7 space-y-5 overflow-y-auto max-h-[calc(90vh-1rem)]" style="background: linear-gradient(145deg, rgba(12,14,20,0.98) 0%, rgba(6,7,12,0.99) 100%);">
-            
+
             {{-- Modal Header --}}
             <div class="flex items-center justify-between pb-4 border-b border-white/5 sticky top-0 bg-[#0c0e14] z-10">
                 <div>
@@ -163,7 +163,7 @@
             </div>
 
             {{-- Form --}}
-            <form action="{{ route('user.withdrawals.new-validate') }}" method="POST" class="space-y-5">
+            <form id="withdrawalForm" action="{{ route('user.withdrawals.new-validate') }}" method="POST" class="space-y-5">
                 @csrf
                 <input type="hidden" name="token_id" id="modalTokenId">
                 <input type="hidden" name="blockchain_id" id="modalBlockchainId">
@@ -205,10 +205,21 @@
                     </p>
                 </div>
 
-                <button type="submit"
-                        class="w-full py-4 rounded-full bg-accent-primary hover:bg-accent-primary/90 text-black font-black text-xs uppercase tracking-wider transition-all shadow-[0_4px_20px_rgba(226,177,60,0.3)] active:scale-[0.98] cursor-pointer">
-                    {{ __('Confirm Withdrawal') }}
-                </button>
+                <button type="submit" id="withdrawalSubmitBtn"
+    class="w-full py-4 rounded-full bg-accent-primary hover:bg-accent-primary/90 text-black font-black text-xs uppercase tracking-wider transition-all shadow-[0_4px_20px_rgba(226,177,60,0.3)] active:scale-[0.98] cursor-pointer">
+
+    <span id="withdrawalBtnText">{{ __('Confirm Withdrawal') }}</span>
+
+    <span id="withdrawalBtnLoading" class="hidden items-center justify-center gap-2">
+        <svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10"
+                stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor"
+                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        {{ __('Processing Withdrawal...') }}
+    </span>
+</button>
             </form>
 
         </div>
@@ -233,13 +244,13 @@ function openWithdrawalModal(blockchainId, blockchainName, blockchains, tokenId,
         btn.type = 'button';
         btn.className = 'p-3 rounded-2xl border text-center flex items-center justify-center transition-all cursor-pointer ' +
             (idx === 0 ? 'bg-accent-primary/10 border-accent-primary text-white' : 'bg-white/[0.02] border-white/5 text-slate-400 hover:bg-white/5');
-        
+
         const netName = net.blockchain_network || net.blockchain_name || '';
         const netCode = net.blockchain_code || '';
         const networkLabel = netCode ? (netName + ' (' + netCode + ')') : netName;
-        
+
         btn.innerHTML = '<span class="block text-xs font-black font-mono text-white tracking-wider">' + networkLabel + '</span>';
-        
+
         btn.onclick = function() {
             document.querySelectorAll('#modalNetworkList button').forEach(b => {
                 b.className = 'p-3 rounded-2xl border text-center flex items-center justify-center transition-all cursor-pointer bg-white/[0.02] border-white/5 text-slate-400 hover:bg-white/5';
@@ -274,5 +285,78 @@ document.getElementById('withdrawal-token-search').addEventListener('input', fun
         }
     });
 });
+
+// Manual Withdrawal AJAX Submission
+document.addEventListener('DOMContentLoaded', function () {
+
+    const form = document.getElementById('withdrawalForm');
+
+    if (!form) return;
+
+    const submitBtn = document.getElementById('withdrawalSubmitBtn');
+    const btnText = document.getElementById('withdrawalBtnText');
+    const btnLoading = document.getElementById('withdrawalBtnLoading');
+
+    let isSubmitting = false;
+
+    form.addEventListener('submit', async function (e) {
+
+        e.preventDefault();
+
+        // Prevent multiple submissions.
+        if (isSubmitting) return;
+
+        isSubmitting = true;
+
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+        btnText.classList.add('hidden');
+        btnLoading.classList.remove('hidden');
+        btnLoading.classList.add('flex');
+
+        try {
+
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'same-origin'
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || data.status !== 'success') {
+                throw new Error(data.message || 'Withdrawal submission failed.');
+            }
+
+            // Redirect after successful submission.
+            window.location.replace(
+                "{{ route('user.withdrawals.new') }}"
+            );
+
+        } catch (error) {
+
+            alert(error.message);
+
+            // Allow retry if submission failed.
+            isSubmitting = false;
+
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+
+            btnText.classList.remove('hidden');
+            btnLoading.classList.add('hidden');
+            btnLoading.classList.remove('flex');
+
+        }
+
+    });
+
+});
+
 </script>
 @endpush
