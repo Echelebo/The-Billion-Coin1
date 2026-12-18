@@ -452,9 +452,11 @@ public function newWithdrawalValidate(Request $request)
         $withdrawal
     );
 
-    return redirect()
-    ->route('user.withdrawals.new')
-    ->with('success', __('Withdrawal request submitted successfully. Awaiting administrative processing.'));
+    return response()->json([
+    'status' => 'success',
+    'message' => __('Withdrawal request submitted successfully. Awaiting administrative processing.'),
+    'redirect' => route('user.withdrawals.new')
+    ]);
 }
 
 
