@@ -43,22 +43,4 @@ Route::get('privacy-policy', [HomeController::class, 'privacyPolicy'])->name('pr
 Route::get('terms-and-conditions', [HomeController::class, 'termsAndConditions'])->name('terms-and-conditions');
 Route::get('risk-disclosure', [HomeController::class, 'riskDisclosure'])->name('risk-disclosure');
 
-Route::get('/system-cache-refresh', function (
-    \Illuminate\Http\Request $request
-) {
-    // CHANGE THIS TO YOUR OWN LONG RANDOM SECRET
 
-    // Clear Laravel caches
-    Artisan::call('optimize:clear');
-
-    $output = Artisan::output();
-
-    return response()->make(
-        '<h2>Laravel Cache Cleared Successfully</h2>
-        <pre>' . e($output) . '</pre>
-        <p>You can now try logging in again.</p>',
-        200,
-        ['Content-Type' => 'text/html; charset=UTF-8']
-    );
-
-});
