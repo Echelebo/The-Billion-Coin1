@@ -23,7 +23,7 @@ class TradingBotController extends Controller
      */
     public function index()
     {
-        $page_title = __('AI Trading Bots');
+        $page_title = __('TBC Trading');
         $bots = TradingBot::active()->latest()->paginate(getSetting('pagination', 15));
         $total_activations = TradingBotActivation::where('user_id', Auth::id())->count();
 
@@ -44,7 +44,7 @@ class TradingBotController extends Controller
         $user = Auth::user();
 
         if (!$bot->is_active) {
-            return response()->json(['success' => false, 'message' => __('This bot is currently unavailable.')], 400);
+            return response()->json(['success' => false, 'message' => __('This trade is currently unavailable.')], 400);
         }
 
         if ($request->amount < $bot->min_amount || $request->amount > $bot->max_amount) {
@@ -67,10 +67,10 @@ class TradingBotController extends Controller
             $amount = $request->amount;
             $currency = getSetting('currency');
             $ref = \Str::orderedUuid();
-            $description = __('Trading bot activation');
+            $description = __('TBC Trading activation');
 
             recordTransaction($user, $amount, $currency, $amount, $currency, 1, 'debit', 'completed', $ref, $description, $user->balance);
-            $title = 'Trading Bot Activation';
+            $title = 'TBC Trading Activation';
             $body = __('You have successfully activated :bot_name with :amount capital', ['bot_name' => $bot->name, 'amount' => showAmount($amount)]);
             recordNotificationMessage($user, $title, $body);
 
@@ -97,9 +97,7 @@ class TradingBotController extends Controller
                     break;
             }
 
-            $today_cycle_reset_at = now()->subDay()->startOfDay()->timestamp;
-
-
+            $today_cycle_reset_at = now()->startOfDay()->timestamp;
 
             $activation = TradingBotActivation::create([
                 'user_id' => $user->id,
@@ -116,13 +114,13 @@ class TradingBotController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => __('Trading bot activated successfully!'),
+                'message' => __('TBC Trading activated successfully!'),
                 'redirect' => route('user.trading-bots.activations')
             ]);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => __('Failed to activate bot. Please try again.')], 500);
+            return response()->json(['success' => false, 'message' => __('Failed to activate trade. Please try again.')], 500);
         }
     }
 
@@ -131,7 +129,7 @@ class TradingBotController extends Controller
      */
     public function activations()
     {
-        $page_title = __('My Trading Bot Activations');
+        $page_title = __('My TBC Trading Activations');
         $activations = TradingBotActivation::with('bot')
             ->withCount('logs')
             ->where('user_id', Auth::id())
