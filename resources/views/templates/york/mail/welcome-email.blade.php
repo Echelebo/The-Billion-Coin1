@@ -11,7 +11,7 @@
 
     <p
         style="box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol'; position: relative; font-size: 16px; line-height: 1.6em; margin-top: 16px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #cbd5e1;">
-        {{ __('Welcome to :site. Your account is now active. You have taken the first step towards a smarter financial future. Access your dashboard to start exploring premium investment opportunities.', ['site' => getSetting('name')]) }}
+        {{ __('Welcome to :site. Your account is now active. You have taken the first step towards a smarter financial future. Access your dashboard to start exploring premium TBC trading opportunities.', ['site' => getSetting('name')]) }}
     </p>
 
     <div
