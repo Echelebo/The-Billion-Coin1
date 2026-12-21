@@ -304,28 +304,7 @@ class WithdrawalController extends Controller
             $user = $withdrawal->user;
 
             // Trigger payout if blockchain withdrawal
-            if ($withdrawal->blockchain_id) {
-                try {
-                    $blockchain = $withdrawal->blockchain;
-                    if ($blockchain->code === 'solana') {
-                        $withdrawalService = new \App\Services\SolanaWithdrawalService();
-                    } elseif ($blockchain->isEvm()) {
-                        $withdrawalService = new \App\Services\EthereumWithdrawalService();
-                    } elseif ($blockchain->isTron()) {
-                        $withdrawalService = new \App\Services\TronWithdrawalService();
-                    } elseif ($blockchain->isBitcoin()) {
-                        $withdrawalService = new \App\Services\BitcoinWithdrawalService();
-                    } else {
-                        throw new \Exception(__('Blockchain network is not supported for automatic payouts.'));
-                    }
 
-                    $txHash = $withdrawalService->processPayout($withdrawal);
-                    $withdrawal->transaction_hash = $txHash;
-                } catch (\Exception $e) {
-                    \Illuminate\Support\Facades\Log::error('Manual Payout Failed: ' . $e->getMessage());
-                    return response()->json(['status' => 'error', 'message' => __('Payout failed: :error', ['error' => $e->getMessage()])], 400);
-                }
-            }
 
             // Record withdrawal update
             $withdrawal->status = 'completed';
