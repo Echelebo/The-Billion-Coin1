@@ -8,20 +8,20 @@
     $seoImage    = asset('assets/images/' . getSetting('seo_image', 'seo-banner.png'));
 
     $title = request()->routeIs('home')
-        ? __(':site_name | Automated AI Bot & Copy Trading Platform', ['site_name' => $siteName])
+        ? __(':site_name | Automated AI TBC Trading & TBC Exchange Platform', ['site_name' => $siteName])
         : ($page_title ?? $siteName) . ' - ' . $siteName;
 
     $description = $page_description ?? __(getSetting('seo_description',
-        'Automate your crypto trading with algorithmic AI bots and mirror verified strategies in real time with copy trading on :site_name. Fast execution, total portfolio control.'
+        'Automate your TBC trading with algorithmic AI Trades and mirror verified strategies in real time with copy trading on :site_name. Fast execution, total portfolio control.'
     ), ['site_name' => $siteName]);
 
     $keywords = $page_keywords ?? __(getSetting('seo_keywords',
-        'TBC trading, AI trading bots, automated TBC trading, algorithmic trading, crypto/TBC trading, automated trading strategies, quantitative trading, :site_name'
+        'TBC trading, TBC Exchange, automated TBC trading, algorithmic trading, crypto/TBC trading, automated trading strategies, quantitative trading, :site_name'
     ), ['site_name' => $siteName]);
 
-    $socialTitle = $page_title ?? __(getSetting('social_title', ':site_name | Automated AI Bot & Copy Trading Platform'), ['site_name' => $siteName]);
+    $socialTitle = $page_title ?? __(getSetting('social_title', ':site_name | Automated AI TBC Trading & TBC Exchange Platform'), ['site_name' => $siteName]);
     $socialDescription = $page_description ?? __(getSetting('social_description',
-        'Deploy automated AI trading bots and TBC top-performing crypto traders in real time on :site_name. Institutional-grade execution built for modern digital asset traders.'
+        'Deploy automated AI TBC trading and TBC top-performing crypto traders in real time on :site_name. Institutional-grade execution built for TBCians.'
     ), ['site_name' => $siteName]);
 @endphp
 <!DOCTYPE html>
@@ -50,7 +50,7 @@
     <meta name="twitter:title" content="{{ $socialTitle }}">
     <meta name="twitter:description" content="{{ $socialDescription }}">
     <meta name="twitter:image" content="{{ $seoImage }}">
-    
+
     <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-E6GC8RS4PR"></script>
 <script>
@@ -574,7 +574,7 @@
                     <span>{{ __('AI Trading Bots') }}</span>
                     <svg style="width:14px; height:14px; stroke:currentColor; fill:none;" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </a>
-                
+
             </div>
 
             <div class="sheet-divider"></div>
@@ -584,7 +584,7 @@
                     <span style="color:#00f5ff; font-size:0.75rem;">•</span>
                     <span>{{ __('About Us') }}</span>
                 </a>
-                
+
                 <a href="{{ route('contact') }}" class="sheet-sub-item">
                     <span style="color:#00f5ff; font-size:0.75rem;">•</span>
                     <span>{{ __('Contact Us') }}</span>
@@ -649,14 +649,14 @@
                     <span>{{ __('AI Trading Bots') }}</span>
                     <span class="cmd-item-desc">{{ __('Automated Trading Strategies') }}</span>
                 </a>
-               
+
 
                 <div class="cmd-group-label">{{ __('Company & Legal') }}</div>
                 <a href="{{ route('about') }}" class="cmd-item-link">
                     <span>{{ __('About Us') }}</span>
                     <span class="cmd-item-desc">{{ __('Our Mission & Story') }}</span>
                 </a>
-                
+
                 <a href="{{ route('contact') }}" class="cmd-item-link">
                     <span>{{ __('Contact Us') }}</span>
                     <span class="cmd-item-desc">{{ __('24/7 Customer Support') }}</span>
@@ -773,7 +773,7 @@
                 <div class="f-legal-links">
                     <a href="{{ route('privacy-policy') }}"      class="f-legal-link">{{ __('Privacy') }}</a>
                     <a href="{{ route('terms-and-conditions') }}" class="f-legal-link">{{ __('Terms') }}</a>
-                    
+
                 </div>
             </div>
         </div>
